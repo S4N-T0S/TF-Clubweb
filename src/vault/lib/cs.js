@@ -677,8 +677,20 @@ export function parseCsPdf(support, opts = {}) {
   if (!p) {
     p = extractPdf(support.bytes, opts.onProgress)
       .then(({ lines, creationDateMs }) => parseCsText(lines, { ...opts, creationDateMs }))
-      .catch((err) => ({ chat: [], tickets: [], parseError: err?.message || 'Could not read this PDF' }));
+      .catch((err) => {
+        // Don't cache a failure, the chunk or worker may load next time.
+        cache.delete(support.bytes);
+        return { chat: [], tickets: [], parseError: err?.message || 'Could not read this PDF' };
+      });
     cache.set(support.bytes, p);
   }
   return p;
+}
+
+// Preloads pdf.js and its worker so the support PDF works offline (see preload.js).
+export async function warmPdf() {
+  await import('pdfjs-dist');
+  const res = await fetch(workerUrl, { priority: 'low' });
+  if (!res.ok) throw new Error(`pdf worker ${res.status}`);
+  await res.arrayBuffer();
 }

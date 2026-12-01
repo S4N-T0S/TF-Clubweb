@@ -6,6 +6,19 @@ import { LoadingDisplay } from './components/LoadingDisplay';
 import { LazyBoundary } from './components/LazyBoundary';
 import { RouteErrorBoundary, CrashScreen } from './components/RootErrorBoundary';
 import { loadHistoricalData, isHistoricalDataLoaded } from './services/historicalDataService';
+import { fetchLeaderboardData } from './services/lb-api';
+
+// Start these while the season blob downloads instead of after it.
+const warmAppRequests = () => {
+  fetchLeaderboardData().catch(() => {});
+  const path = window.location.pathname;
+  const chunks = path.startsWith('/graph') ? [import('./components/modals/GraphModal')]
+    : path.startsWith('/spray-patterns') ? [import('./components/views/SprayPatternsView'), import('./data/recoil/weapons.json')]
+    : path.startsWith('/events') ? [import('./components/views/EventsView')]
+    : path.startsWith('/info') ? [import('./components/modals/InfoModal')]
+    : [];
+  for (const chunk of chunks) chunk.catch(() => {});
+};
 
 // The leaderboard app reads SEASONS[key].data synchronously, so it mounts only once the
 // season blob is in. The vault and overlay routes never read it and skip the wait.
@@ -16,6 +29,7 @@ const HistoricalDataGate = ({ children }) => {
   useEffect(() => {
     if (status !== 'loading') return;
     let live = true;
+    warmAppRequests();
     loadHistoricalData().then(
       () => { if (live) setStatus('ready'); },
       (e) => { if (live) { setError(e); setStatus('failed'); } }

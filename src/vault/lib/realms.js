@@ -229,24 +229,64 @@ const UNATTRIBUTED_GAP = 2000;
 
 const ledgerSign = (r) => (r.logType === 'spent' ? -1 : 1);
 const signedQty = (r) => ledgerSign(r) * (r.quantity || 0);
-const chains = (prevBalance, r) => r.balance != null && prevBalance + signedQty(r) === r.balance;
+// Balance a row starts from. A row chains when this equals the previous balance (same test as chainGroup in model.js).
+const balanceBefore = (r) => r.balance - signedQty(r);
+const chains = (prevBalance, r) => r.balance != null && balanceBefore(r) === prevBalance;
+
+// Returns (i, parked) => index of the first row after `i` that chains onto `parked`, or -1.
+// Rows must be in chronological order. Nothing past MAX_SESSION_MS from row `i` is reachable.
+// Sort + binary search instead of a Map, see groupByNumber in model.js.
+function reconnectFinder(rows) {
+  const lastDated = new Array(rows.length); // last dated row at or before each index
+  const from = new Array(rows.length); // balanceBefore per row
+  const order = []; // row indices sorted by `from`, then index
+  let dated = -1;
+  rows.forEach((r, k) => {
+    if (r.ms != null) dated = k;
+    lastDated[k] = dated;
+    if (r.balance == null) return;
+    from[k] = balanceBefore(r);
+    if (!Number.isNaN(from[k])) order.push(k);
+  });
+  order.sort((a, b) => (from[a] < from[b] ? -1 : from[a] > from[b] ? 1 : a - b));
+  return (i, parked) => {
+    let lo = 0;
+    let hi = order.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      const f = from[order[mid]];
+      if (f < parked || (f === parked && order[mid] <= i)) lo = mid + 1;
+      else hi = mid;
+    }
+    if (lo === order.length || from[order[lo]] !== parked) return -1;
+    const k = order[lo];
+    // Rows are time-ordered, so the last dated row up to `k` is the latest.
+    const d = lastDated[k];
+    const outOfReach = rows[i].ms != null && d > i && rows[d].ms - rows[i].ms > MAX_SESSION_MS;
+    return outOfReach ? -1 : k;
+  };
+}
+
+// Max balance over rows[from..to], at least `floor`.
+const peakOver = (rows, from, to, floor) => {
+  let peak = floor;
+  for (let k = from; k <= to; k++) peak = Math.max(peak, rows[k].balance ?? 0);
+  return peak;
+};
 
 // Unexplained breaks. When a break later returns to the balance it left, the wallet stays
 // PARKED there and the return isn't counted again — one excursion is one gap. Walking
 // naively reports a gap per row instead (78 for one wallet on a real export).
 function walkGaps(rows) {
   const out = [];
+  const reconnectAt = reconnectFinder(rows);
   let live = null;
   let i = 0;
   while (i < rows.length) {
     const r = rows[i];
     if (r.balance == null) { i++; continue; }
     if (live === null || chains(live, r)) { live = r.balance; i++; continue; }
-    let j = -1;
-    for (let k = i + 1; k < rows.length; k++) {
-      if (rows[k].ms != null && r.ms != null && rows[k].ms - r.ms > MAX_SESSION_MS) break;
-      if (chains(live, rows[k])) { j = k; break; }
-    }
+    const j = reconnectAt(i, live);
     out.push({ ms: r.ms, unexplained: r.balance - (live + signedQty(r)) });
     if (j >= 0) { i = j; } else { live = r.balance; i++; }
   }
@@ -261,6 +301,7 @@ export function detectAltSessions(rows) {
   const realms = new Array(rows.length).fill(REALM.LIVE);
   const sessions = [];
   const gaps = [];
+  const reconnectAt = reconnectFinder(rows);
   let live = null;
   let i = 0;
 
@@ -271,11 +312,7 @@ export function detectAltSessions(rows) {
 
     // Chain broke. Find the earliest later row that reconnects to the parked balance;
     // everything between is a separate wallet.
-    let j = -1;
-    for (let k = i + 1; k < rows.length; k++) {
-      if (rows[k].ms != null && r.ms != null && rows[k].ms - r.ms > MAX_SESSION_MS) break;
-      if (chains(live, rows[k])) { j = k; break; }
-    }
+    const j = reconnectAt(i, live);
 
     // An undated row carries no time evidence, so the span test must FAIL, not pass.
     const span = j < 0 || rows[j - 1].ms == null || rows[i].ms == null
@@ -299,10 +336,7 @@ export function detectAltSessions(rows) {
         // Includes the balance BEFORE the first logged row: a session opening on a
         // spend (S7 opens `spent 950 -> 49,050`) was already at 50,000, and reporting
         // 49,050 is contradicted by the row shown right below it.
-        peakBalance: Math.max(
-          rows[i].balance - signedQty(rows[i]),
-          ...rows.slice(i, j).map((x) => x.balance ?? 0)
-        ),
+        peakBalance: peakOver(rows, i, j - 1, balanceBefore(rows[i])),
         source: 'chain',
       });
       live = rows[j].balance;
@@ -364,7 +398,49 @@ export const isImplausible = (r) => {
 };
 
 // --- combine --------------------------------------------------------------
-const inWindow = (ms, w) => ms != null && ms >= w.startMs - WINDOW_PAD_MS && ms <= w.endMs + WINDOW_PAD_MS;
+// Returns (ms) => the first span in `spans` covering `ms`, or null. A span covers
+// startMs - WINDOW_PAD_MS to endMs + WINDOW_PAD_MS, both inclusive.
+// Min segment tree over the sorted boundaries: one slot per boundary, one per gap between two.
+function firstCovering(spans) {
+  const bounds = spans.map((w) => [w.startMs - WINDOW_PAD_MS, w.endMs + WINDOW_PAD_MS]);
+  const points = bounds.flat().filter((v) => !Number.isNaN(v)).sort((a, b) => (a < b ? -1 : a > b ? 1 : 0));
+  let distinct = 0;
+  for (const v of points) if (!distinct || v !== points[distinct - 1]) points[distinct++] = v;
+  points.length = distinct;
+  // Index of the first boundary >= v.
+  const boundaryFrom = (v) => {
+    let lo = 0;
+    let hi = points.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (points[mid] < v) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo;
+  };
+  const slots = Math.max(1, 2 * points.length - 1);
+  const tree = new Array(2 * slots).fill(Infinity);
+  bounds.forEach(([lo, hi], index) => {
+    if (!(lo <= hi)) return;
+    let l = slots + 2 * boundaryFrom(lo);
+    let r = slots + 2 * boundaryFrom(hi) + 1;
+    for (; l < r; l >>= 1, r >>= 1) {
+      if (l & 1) { tree[l] = Math.min(tree[l], index); l++; }
+      if (r & 1) { r--; tree[r] = Math.min(tree[r], index); }
+    }
+  });
+  return (ms) => {
+    if (ms == null || !points.length) return null;
+    const lo = boundaryFrom(ms);
+    let slot;
+    if (lo < points.length && points[lo] === ms) slot = 2 * lo;
+    else if (lo === 0 || lo === points.length) return null;
+    else slot = 2 * lo - 1;
+    let first = Infinity;
+    for (let p = slots + slot; p >= 1; p >>= 1) first = Math.min(first, tree[p]);
+    return first === Infinity ? null : spans[first];
+  };
+}
 
 // Classify the whole export. `orderedLedger` is the chronologically ordered
 // HardCurrencyLog; `auditByType` is raw.audit?.byType (may be absent).
@@ -382,7 +458,8 @@ export function buildRealms(orderedLedger, auditByType) {
   // Same for an unrecognised tenancy — it might be another game. Both stay in `windows`
   // for reference and classify nothing.
   const classifying = windows.filter((w) => w.realm === REALM.PLAYTEST);
-  const byWindow = rows.map((r) => classifying.find((w) => inWindow(r.ms, w)) ?? null);
+  const windowAt = firstCovering(classifying);
+  const byWindow = rows.map((r) => windowAt(r.ms));
   const finalRealms = realms.map((realm, i) => (
     realm !== REALM.LIVE ? realm : byWindow[i] ? byWindow[i].realm : REALM.LIVE
   ));
@@ -390,7 +467,16 @@ export function buildRealms(orderedLedger, auditByType) {
   // Rebuild sessions from contiguous runs, so every off-live row is in exactly one
   // session whichever signal flagged it. The caller re-measures the live chain and each
   // session separately; a row in neither gets absorbed by the next live row.
-  const chainAt = (i) => sessions.find((x) => i >= x.firstIndex && i <= x.lastIndex);
+  // Per-row lookups, so nothing below searches the sessions for every row.
+  const chainOfRow = new Array(rows.length);
+  for (const s of sessions) for (let k = s.firstIndex; k <= s.lastIndex; k++) chainOfRow[k] = s;
+  const liveBalanceBefore = new Array(rows.length);
+  let lastLiveBalance = null;
+  rows.forEach((r, k) => {
+    liveBalanceBefore[k] = lastLiveBalance;
+    if (finalRealms[k] === REALM.LIVE && r.balance != null) lastLiveBalance = r.balance;
+  });
+  const sessionOfRow = new Array(rows.length);
   const merged = [];
   for (let i = 0; i < rows.length;) {
     if (finalRealms[i] === REALM.LIVE) { i++; continue; }
@@ -401,13 +487,10 @@ export function buildRealms(orderedLedger, auditByType) {
       j + 1 < rows.length && finalRealms[j + 1] !== REALM.LIVE &&
       !(rows[j + 1].ms != null && rows[j].ms != null && rows[j + 1].ms - rows[j].ms > MAX_SESSION_SPAN_MS)
     ) j++;
-    const chain = chainAt(i) ?? chainAt(j);
-    let parked = chain?.parkedBalance ?? null;
-    if (parked == null) for (let k = i - 1; k >= 0; k--) {
-      if (finalRealms[k] === REALM.LIVE && rows[k].balance != null) { parked = rows[k].balance; break; }
-    }
+    const chain = chainOfRow[i] ?? chainOfRow[j];
+    const parked = chain?.parkedBalance ?? liveBalanceBefore[i];
     const w = byWindow[i] ?? byWindow[j];
-    merged.push({
+    const session = {
       startMs: rows[i].ms,
       endMs: rows[j].ms,
       rows: j - i + 1,
@@ -417,19 +500,18 @@ export function buildRealms(orderedLedger, auditByType) {
       // and claiming 0 would put a fabricated number on screen.
       parkedBalance: parked,
       openingBalance: rows[i].balance,
-      peakBalance: Math.max(
-        rows[i].balance != null ? rows[i].balance - signedQty(rows[i]) : 0,
-        ...rows.slice(i, j + 1).map((x) => x.balance ?? 0)
-      ),
+      peakBalance: peakOver(rows, i, j, rows[i].balance != null ? balanceBefore(rows[i]) : 0),
       tenancy: w?.tenancy ?? null,
       realm: w?.realm ?? REALM.PLAYTEST,
       label: w ? tenancyLabel(w.tenancy) : 'Preview playtest',
       source: chain && w ? 'chain+tenancy' : chain ? 'chain' : 'tenancy',
-    });
+    };
+    merged.push(session);
+    for (let k = i; k <= j; k++) sessionOfRow[k] = session;
     i = j + 1;
   }
   sessions.length = 0;
-  sessions.push(...merged);
+  for (const s of merged) sessions.push(s);
 
   // Recompute against the FINAL realms: a break the audit has since explained as a
   // preview is no longer unexplained, and reporting it would describe one event twice.
@@ -437,7 +519,7 @@ export function buildRealms(orderedLedger, auditByType) {
 
   const ledgerRealms = finalRealms.map((realm, i) => {
     if (realm === REALM.LIVE) return { realm: REALM.LIVE, tenancy: null, label: null };
-    const s = sessions.find((x) => i >= x.firstIndex && i <= x.lastIndex);
+    const s = sessionOfRow[i];
     return { realm: s?.realm ?? realm, tenancy: s?.tenancy ?? null, label: s?.label ?? 'Preview playtest' };
   });
 
@@ -482,10 +564,11 @@ export function buildRealms(orderedLedger, auditByType) {
     ...sessions.map((s) => ({ startMs: s.startMs, endMs: s.endMs, realm: s.realm, tenancy: s.tenancy ?? null, label: s.label, source: 'chain' })),
     ...classifying.map((w) => ({ ...w, label: tenancyLabel(w.tenancy) })),
   ];
+  const namedSpanAt = firstCovering(spans.filter((x) => x.tenancy));
+  const spanAt = firstCovering(spans);
   const realmAt = (ms) => {
-    const hits = spans.filter((x) => inWindow(ms, x));
-    if (!hits.length) return { realm: REALM.LIVE, tenancy: null, label: null };
-    const w = hits.find((x) => x.tenancy) ?? hits[0];
+    const w = namedSpanAt(ms) ?? spanAt(ms);
+    if (!w) return { realm: REALM.LIVE, tenancy: null, label: null };
     return { realm: w.realm, tenancy: w.tenancy ?? null, label: w.label };
   };
 

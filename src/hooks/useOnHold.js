@@ -52,7 +52,7 @@ export const useOnHold = (callback, duration = 1700) => {  // Increased default 
   const ref = useCallback(node => {
     if (node) {
       nodeRef.current = node;
-      node.addEventListener('touchmove', touchMoveHandler, { passive: false });
+      node.addEventListener('touchmove', touchMoveHandler, { passive: true });
     }
   }, [touchMoveHandler]);
 

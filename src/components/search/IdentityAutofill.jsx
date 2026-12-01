@@ -65,13 +65,14 @@ export const IdentityAutofill = ({
   useEffect(() => {
     const q = (query || '').trim();
     if (q.length < 2 || !isFocused || q === (suppressQuery || '').trim()) {
+      latestQueryRef.current = null;
       setSuggestions([]);
       setSelectedIndex(-1);
       return;
     }
+    latestQueryRef.current = q;
     if (debounceRef.current) clearTimeout(debounceRef.current);
     debounceRef.current = setTimeout(async () => {
-      latestQueryRef.current = q;
       const merged = await searchAllPlayers(q, currentSeasonData, 8);
       if (latestQueryRef.current !== q) return; // user kept typing
       const parsed = parseSearchQuery(q);

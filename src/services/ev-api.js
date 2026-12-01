@@ -128,7 +128,8 @@ export const fetchRecentEvents = async (forceRefresh = false, seasonKey = null) 
   }
 };
 
-export const fetchAllSeasonsEvents = async (forceRefresh = false) => {
+// reuseClosed: `closedSeasons` from a previous call. Unexpired closed seasons are reused as is.
+export const fetchAllSeasonsEvents = async (forceRefresh = false, reuseClosed = null) => {
   // Identify all seasons that support events, excluding the 'ALL' aggregate key if it exists conceptually
   const validSeasons = Object.keys(SEASONS).filter(key => 
     SEASONS[key].hasEvents && !SEASONS[key].isAggregate
@@ -138,14 +139,17 @@ export const fetchAllSeasonsEvents = async (forceRefresh = false) => {
     // Execute fetches in parallel.
     // NOTE: Historical seasons will likely hit the IDB cache instantly. 
     // Only the current season is likely to hit the API network.
-    const resultsPromises = validSeasons.map(key => 
-      fetchRecentEvents(forceRefresh, key)
+    const now = Date.now();
+    const resultsPromises = validSeasons.map(key => {
+      const kept = !forceRefresh && key !== currentSeasonKey ? reuseClosed?.get(key) : null;
+      if (kept && kept.expiresAt > now) return kept;
+      return fetchRecentEvents(forceRefresh, key)
         .then(res => ({ ...res, seasonKey: key, success: true })) // Attach key to result wrapper for identification
         .catch(err => {
           console.warn(`Failed to fetch events for subset season ${key} in aggregate view:`, err);
           return { data: [], expiresAt: 0, seasonKey: key, success: false }; // Fail gracefully for individual seasons
-        })
-    );
+        });
+    });
 
     const results = await Promise.all(resultsPromises);
     
@@ -173,7 +177,8 @@ export const fetchAllSeasonsEvents = async (forceRefresh = false) => {
       data: allEvents,
       expiresAt: aggregateExpiresAt,
       timestamp: Date.now(), // Timestamp of the aggregation
-      failedSeasons // Pass this up so the UI can display a toast
+      failedSeasons, // Pass this up so the UI can display a toast
+      closedSeasons: new Map(results.filter(r => r.success && r.seasonKey !== currentSeasonKey).map(r => [r.seasonKey, r]))
     };
   } catch (error) {
     console.error('Failed to aggregate all season events:', error);

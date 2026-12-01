@@ -11,10 +11,22 @@ const readFileBytes = (file) =>
     r.readAsArrayBuffer(file);
   });
 
-const unzipAsync = (bytes) =>
+// Skip files classify() can't use, and anything far bigger than a real export.
+const isUsable = (name) => /\.(zip|jsonl|json|txt|csv|pdf)$/i.test(name);
+const MAX_BYTES = 512 * 1024 * 1024;
+const skippedEntry = (path) => ({ path, bytes: new Uint8Array(0), skipped: true });
+
+// Resolves to the inflated entries. Skipped names go into `skipped`.
+const unzipAsync = (bytes, skipped) =>
   new Promise((resolve, reject) => {
+    const filter = (file) => {
+      if (file.name.endsWith('/') || !file.originalSize) return false;
+      const wanted = isUsable(file.name) && file.originalSize <= MAX_BYTES;
+      if (!wanted) skipped.push(file.name);
+      return wanted;
+    };
     // fflate's async unzip runs off the main thread for large archives.
-    unzip(bytes, (err, data) => (err ? reject(err) : resolve(data)));
+    unzip(bytes, { filter }, (err, data) => (err ? reject(err) : resolve(data)));
   });
 
 const isZip = (name) => /\.zip$/i.test(name);
@@ -53,12 +65,14 @@ function parseReadmeName(name) {
 async function expandEntry(path, bytes, out, depth = 0) {
   if (isZip(path) && depth < 8) {
     let entries;
+    const skipped = [];
     try {
-      entries = await unzipAsync(bytes);
+      entries = await unzipAsync(bytes, skipped);
     } catch {
       out.push({ path, bytes }); // not a readable zip — keep raw
       return;
     }
+    for (const name of skipped) out.push(skippedEntry(`${path}/${name}`));
     for (const [name, data] of Object.entries(entries)) {
       if (name.endsWith('/') || data.length === 0) continue; // skip dir entries
       await expandEntry(`${path}/${name}`, data, out, depth + 1);
@@ -86,7 +100,9 @@ function classify(flat) {
   for (const entry of flat) {
     const base = basename(entry.path);
 
-    if (base.startsWith('readme') && base.endsWith('.pdf')) {
+    if (entry.skipped) {
+      fileset.unknown.push(entry);
+    } else if (base.startsWith('readme') && base.endsWith('.pdf')) {
       // Capture the request date/ticket from the filename; ignore the PDF bytes.
       // With several readme-ish pdfs (duplicate downloads), prefer a parse that
       // carries a request id over a date-only one, regardless of file order.
@@ -194,9 +210,13 @@ export async function ingestFiles(fileList, onProgress = () => {}) {
 
   const flat = [];
   for (const f of files) {
+    const path = f.webkitRelativePath || f.name;
+    if (!isUsable(f.name) || f.size > MAX_BYTES) {
+      flat.push(skippedEntry(path));
+      continue;
+    }
     onProgress(`Reading ${f.name}…`);
     const bytes = await readFileBytes(f);
-    const path = f.webkitRelativePath || f.name;
     await expandEntry(path, bytes, flat);
   }
 

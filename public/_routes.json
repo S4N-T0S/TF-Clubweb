@@ -1,16 +1,26 @@
 {
   "version": 1,
-  "include": ["/*"],
-  "exclude": [
-    "/assets/*",
-    "/data/*",
-    "/videos/*",
-    "/vault/*",
-    "/version.json",
-    "/robots.txt",
-    "/sitemap.xml",
-    "/InfoContent.md",
-    "/_headers",
-    "/_redirects"
-  ]
+  "include": [
+    "/",
+    "/hub",
+    "/hub/*",
+    "/leaderboard",
+    "/leaderboard/*",
+    "/clubs",
+    "/clubs/*",
+    "/events",
+    "/events/*",
+    "/members",
+    "/members/*",
+    "/info",
+    "/info/*",
+    "/history",
+    "/history/*",
+    "/graph/*",
+    "/spray-patterns",
+    "/spray-patterns/*",
+    "/gdpr-vault",
+    "/gdpr-vault/*"
+  ],
+  "exclude": []
 }

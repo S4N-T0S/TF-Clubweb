@@ -38,11 +38,7 @@ const transformData = (rawData) => {
   });
 };
 
-/**
- * Fetches leaderboard data.
- * @param {boolean} forceRefresh - If true, bypasses the fresh cache check and forces a network reload.
- */
-export const fetchLeaderboardData = async (forceRefresh = false) => {
+const loadLeaderboardData = async (forceRefresh) => {
   try {
     // 1. Check for fresh client cache from IndexedDB
     // If forceRefresh is true, we SKIP this step to ensure we attempt a network call.
@@ -142,4 +138,17 @@ export const fetchLeaderboardData = async (forceRefresh = false) => {
     // 4. If all fails, throw the error
     throw error;
   }
+};
+
+let inFlight = null;
+
+/**
+ * Fetches leaderboard data.
+ * Overlapping non-forced calls share one request.
+ * @param {boolean} forceRefresh - If true, bypasses the fresh cache check and forces a network reload.
+ */
+export const fetchLeaderboardData = (forceRefresh = false) => {
+  if (forceRefresh) return loadLeaderboardData(true);
+  inFlight ??= loadLeaderboardData(false).finally(() => { inFlight = null; });
+  return inFlight;
 };

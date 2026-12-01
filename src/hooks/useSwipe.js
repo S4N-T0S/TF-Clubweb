@@ -82,8 +82,8 @@ export const useSwipe = (onSwipeLeft, onSwipeRight, options = {}) => {
       cfg.onSwipeEnd?.();
     };
 
-    targetElement.addEventListener('touchstart', onTouchStart);
-    targetElement.addEventListener('touchmove', onTouchMove);
+    targetElement.addEventListener('touchstart', onTouchStart, { passive: true });
+    targetElement.addEventListener('touchmove', onTouchMove, { passive: true });
     targetElement.addEventListener('touchend', onTouchEnd);
 
     return () => {

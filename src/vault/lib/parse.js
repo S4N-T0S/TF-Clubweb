@@ -3,7 +3,11 @@
 import { entryText } from './ingest';
 import { classifyRoundStat, ROUND_KIND } from './realms';
 
-const yieldToEventLoop = () => new Promise((r) => setTimeout(r, 0));
+// Nested timers cost 4 ms each and get throttled in hidden tabs, so use a scheduler task when there is one.
+// Not scheduler.yield(): it runs ahead of the task React renders the progress text in.
+const yieldToEventLoop = () =>
+  (globalThis.scheduler?.postTask ? globalThis.scheduler.postTask(() => {}) : new Promise((r) => setTimeout(r, 0)));
+const YIELD_AFTER_MS = 50;
 
 // `RoundStat` is written by both games an Embark account can own, with unrelated
 // payloads (see `classifyRoundStat`). Split on the way in; ARC and unrecognised
@@ -56,7 +60,13 @@ async function parseJsonl(text, onProgress = () => {}, label = 'records', rename
 
   // Split lazily-ish: one big split is fine for tens of MB; yield while iterating so the UI thread stays responsive.
   const lines = text.split('\n');
+  let lastYield = performance.now();
   for (let i = 0; i < lines.length; i++) {
+    if ((i & 255) === 0 && performance.now() - lastYield >= YIELD_AFTER_MS) {
+      onProgress(`Parsing ${label}… ${Math.round((i / lines.length) * 100)}%`);
+      await yieldToEventLoop();
+      lastYield = performance.now();
+    }
     const line = lines[i].trim();
     if (!line) continue;
     let obj;
@@ -87,11 +97,6 @@ async function parseJsonl(text, onProgress = () => {}, label = 'records', rename
       (byType['DLCID' in obj ? 'SteamDLC' : `Flat:${type}`] ||= []).push(obj);
     }
     total++;
-
-    if ((i & 2047) === 0) {
-      onProgress(`Parsing ${label}… ${Math.round((i / lines.length) * 100)}%`);
-      await yieldToEventLoop();
-    }
   }
 
   const counts = Object.fromEntries(Object.entries(byType).map(([k, v]) => [k, v.length]));

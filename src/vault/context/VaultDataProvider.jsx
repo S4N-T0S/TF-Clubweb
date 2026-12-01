@@ -1,10 +1,13 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
-import { ingestFiles, summarizeFileset } from '../lib/ingest';
-import { parseFileset } from '../lib/parse';
-import { buildModel } from '../lib/model';
-import { buildSampleRaw } from '../lib/sampleData';
-import { preloadVaultImages } from '../lib/preload';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { VaultDataContext } from './VaultDataContext';
+
+// Everything past the landing page is one chunk (../core), fetched as soon as this module loads.
+const corePromise = import('../core');
+corePromise.catch(() => {});
+const loadCore = () =>
+  corePromise.catch(() => {
+    throw new Error('Could not load the vault. Check your connection and reload the page.');
+  });
 
 // Holds the parsed export for the whole vault session. Lives above the vault's
 // internal <Routes> so navigating between sub-pages never re-parses.
@@ -30,6 +33,22 @@ export const VaultDataProvider = ({ children }) => {
   const [importSummary, setImportSummary] = useState(null);
   // An import that something else has replaced since it started must not land.
   const run = useRef(0);
+  // The loaded ../core module.
+  const [core, setCore] = useState(null);
+  // Stops a pending sample from navigating after the vault was left.
+  const mounted = useRef(true);
+
+  useEffect(() => {
+    let live = true;
+    mounted.current = true;
+    corePromise.then((m) => {
+      if (!live) return;
+      setCore(m);
+      m.preloadVaultImages();
+      m.preloadVaultData();
+    }, () => {});
+    return () => { live = false; mounted.current = false; };
+  }, []);
 
   const load = useCallback(async (fileList) => {
     const mine = ++run.current;
@@ -41,10 +60,12 @@ export const VaultDataProvider = ({ children }) => {
     setIsSample(false);
     setImportSummary(null);
     setProgress('Reading files…');
-    // Warm the weapon/map image cache now (during import) so the Matches page
-    // and weapon-filter picker are ready by the time the user gets there.
-    preloadVaultImages();
     try {
+      const { ingestFiles, summarizeFileset, parseFileset, buildModel, preloadVaultImages } = await loadCore();
+      if (mine !== run.current) return;
+      // Warm the weapon/map image cache now (during import) so the Matches page
+      // and weapon-filter picker are ready by the time the user gets there.
+      preloadVaultImages();
       const fileset = await ingestFiles(fileList, report);
       if (mine !== run.current) return;
       const summary = summarizeFileset(fileset);
@@ -68,22 +89,34 @@ export const VaultDataProvider = ({ children }) => {
   // Load the built-in fictional player so visitors can explore the dashboard
   // before their own export arrives. Synthesised entirely in-browser through the
   // same buildModel() pipeline a real upload uses — see lib/sampleData.js.
-  const loadSample = useCallback(() => {
-    run.current++;
+  // Resolves true once the sample is showing.
+  const loadSample = useCallback(async () => {
+    const mine = ++run.current;
     setError(null);
     setProgress('');
     setImportSummary(null);
-    preloadVaultImages();
     try {
-      setModel(buildModel(buildSampleRaw()));
+      let m = core;
+      if (!m) {
+        setStatus('loading');
+        setProgress('Loading the vault…');
+        m = await loadCore();
+        if (mine !== run.current || !mounted.current) return false;
+        setProgress('');
+      }
+      m.preloadVaultImages();
+      setModel(m.buildModel(m.buildSampleRaw()));
       setIsSample(true);
       setStatus('ready');
+      return true;
     } catch (e) {
+      if (mine !== run.current) return false;
       console.error('[vault] sample build failed:', e);
       setError(e?.message || 'Failed to build the sample.');
       setStatus('error');
+      return false;
     }
-  }, []);
+  }, [core]);
 
   const reset = useCallback(() => {
     run.current++;
@@ -96,8 +129,12 @@ export const VaultDataProvider = ({ children }) => {
   }, []);
 
   const value = useMemo(
-    () => ({ status, progress, error, model, isSample, importSummary, hasData: status === 'ready' && !!model, load, loadSample, reset }),
-    [status, progress, error, model, isSample, importSummary, load, loadSample, reset]
+    () => ({
+      status, progress, error, model, isSample, importSummary, load, loadSample, reset,
+      hasData: status === 'ready' && !!model && !!core,
+      Dashboard: core?.VaultDashboard ?? null,
+    }),
+    [status, progress, error, model, isSample, importSummary, load, loadSample, reset, core]
   );
 
   return <VaultDataContext.Provider value={value}>{children}</VaultDataContext.Provider>;

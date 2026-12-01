@@ -114,8 +114,7 @@ export const VaultLanding = () => {
 
   // Build the sample and drop straight onto the chosen page.
   const preview = (sub = VAULT_BASE) => {
-    loadSample();
-    navigate(sub);
+    loadSample().then((ok) => ok && navigate(sub));
   };
 
   const copyTemplate = async () => {

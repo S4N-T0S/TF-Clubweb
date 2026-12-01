@@ -194,6 +194,9 @@ export const EventsView = ({ isMobile, onPlayerSearch, onClubClick, onGraphOpen,
   useEffect(() => {
     eventsRef.current = events;
   }, [events]);
+  const loadIdRef = useRef(0);
+  // Closed seasons from the last ALL load, reused on refresh.
+  const closedSeasonsRef = useRef(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [cacheExpiresAt, setCacheExpiresAt] = useState(0);
@@ -267,20 +270,26 @@ export const EventsView = ({ isMobile, onPlayerSearch, onClubClick, onGraphOpen,
   }, [autoRefresh, isFilterSectionExpanded, minLeague, showNameChange, showSuspectedBan, showRsAdjustment, showClubChange]);
 
   const loadEvents = useCallback(async (forceRefresh = false, seasonToLoad) => {
+    // Results from an older load are dropped.
+    const loadId = ++loadIdRef.current;
     setLoading(true);
     // Use ref to get current events without adding to dependency array
-    const oldEventsMap = new Map(eventsRef.current.map(e => [e.id, JSON.stringify(e)]));
+    // Only the forced-refresh toast needs this.
+    const oldEventsMap = forceRefresh ? new Map(eventsRef.current.map(e => [e.id, JSON.stringify(e)])) : null;
 
     try {
       let result;
 
       if (seasonToLoad === 'ALL') {
         // Use the aggregate fetcher for "All Seasons"
-        result = await fetchAllSeasonsEvents(forceRefresh);
+        result = await fetchAllSeasonsEvents(forceRefresh, closedSeasonsRef.current);
       } else {
         // Use the single season fetcher
+        closedSeasonsRef.current = null;
         result = await fetchRecentEvents(forceRefresh, seasonToLoad);
       }
+      if (loadId !== loadIdRef.current) return;
+      if (result.closedSeasons) closedSeasonsRef.current = result.closedSeasons;
 
       const newEvents = result.data;
       setEvents(newEvents);
@@ -333,13 +342,14 @@ export const EventsView = ({ isMobile, onPlayerSearch, onClubClick, onGraphOpen,
         }
       }
     } catch (_err) {
+      if (loadId !== loadIdRef.current) return;
       const seasonLabel = seasonToLoad === 'ALL' ? 'All Seasons' : (SEASONS[seasonToLoad]?.label || 'the selected season');
       setError(`Failed to load events for ${seasonLabel}.`);
       showToast({ message: 'Could not fetch recent events.', type: 'error' });
       // Set a retry delay on error to prevent infinite loops when 'error' is added to the useEffect dependencies.
       setCacheExpiresAt(Date.now() + 30000);
     } finally {
-      setLoading(false);
+      if (loadId === loadIdRef.current) setLoading(false);
     }
   }, [showToast]);
   

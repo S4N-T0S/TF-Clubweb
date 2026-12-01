@@ -26,12 +26,13 @@ export function preloadVaultImages() {
   else setTimeout(run, 0);
 }
 
-// Sessions page data (world geometry, usb ids, GeoIP db), smallest first, through the same
-// memoised loaders the page awaits, so an export opened mid-download waits on this request
-// instead of starting another. The first failure ends the run and clears the flag so the next
-// mount retries; steps that already succeeded resolve instantly. Ending early keeps an outage
-// away from the usbids/geoip chunk imports, because the browser caches a failed import() until
-// reload. Skipped under Data Saver. Only the Collection pictures and sound bites stay on demand.
+// Sessions page data (world geometry, usb ids, GeoIP db), smallest first, then pdf.js for the
+// support PDF, through the same memoised loaders the pages await, so an export opened
+// mid-download waits on this request instead of starting another. The first failure ends the
+// run and clears the flag so the next mount retries; steps that already succeeded resolve
+// instantly. Ending early keeps an outage away from the later chunk imports, because the
+// browser caches a failed import() until reload. Skipped under Data Saver. Only the Collection
+// pictures and sound bites stay on demand.
 export function preloadVaultData() {
   if (dataStarted || typeof window === 'undefined' || navigator.connection?.saveData) return;
   dataStarted = true;
@@ -39,6 +40,7 @@ export function preloadVaultData() {
     () => loadWorldGeo(),
     () => import('./usbids').then((m) => m.loadUsbDb()),
     () => import('./geoip').then((m) => m.loadGeoReader()),
+    () => import('./cs').then((m) => m.warmPdf()),
   ];
   const run = async () => {
     try {

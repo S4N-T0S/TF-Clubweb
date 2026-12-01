@@ -89,8 +89,9 @@ function compress(blob) {
   return out;
 }
 
-export function historicalDataPlugin({ skipPreloadOn = [] } = {}) {
+export function historicalDataPlugin({ skipPreloadOn = [], preconnect = [] } = {}) {
   let base = '/';
+  let origins = [];
   let blob = null;
   let compressed = null;
   const current = () => (blob ??= buildBlob());
@@ -100,6 +101,8 @@ export function historicalDataPlugin({ skipPreloadOn = [] } = {}) {
     name: 'historical-data-blob',
     configResolved(config) {
       base = config.base;
+      // Build only, dev may point at a local API.
+      origins = config.command === 'build' ? preconnect : [];
     },
     buildStart() {
       blob = null;
@@ -112,6 +115,7 @@ export function historicalDataPlugin({ skipPreloadOn = [] } = {}) {
       if (id === RESOLVED_ID) return `export default ${JSON.stringify(url())};`;
     },
     // Starts the download while the HTML is still parsing, except on routes that never read the data.
+    // Also preconnects to the `preconnect` origins on those routes.
     transformIndexHtml() {
       const skip = JSON.stringify(skipPreloadOn);
       return [{
@@ -124,6 +128,11 @@ export function historicalDataPlugin({ skipPreloadOn = [] } = {}) {
         l.rel = 'preload'; l.as = 'fetch'; l.href = ${JSON.stringify(url())}; l.crossOrigin = '';
         l.setAttribute('fetchpriority', 'high');
         document.head.appendChild(l);
+        for (const origin of ${JSON.stringify(origins)}) {
+          const c = document.createElement('link');
+          c.rel = 'preconnect'; c.href = origin; c.crossOrigin = '';
+          document.head.appendChild(c);
+        }
       })();`,
       }];
     },

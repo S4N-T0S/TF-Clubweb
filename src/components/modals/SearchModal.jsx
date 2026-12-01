@@ -603,14 +603,15 @@ const SearchModal = ({ isOpen, onClose, initialSearch, currentSeasonData, onSear
     const q = searchState.query.trim();
     const onLoaded = !!searchState.loadedQuery.trim() && q === searchState.loadedQuery.trim();
     if (searchState.isSearching || onLoaded || q.length < 2) {
+      latestSuggestQueryRef.current = null;
       setSuggestions([]);
       setSuggestLoading(false);
       return;
     }
+    latestSuggestQueryRef.current = q;
     if (suggestTimerRef.current) clearTimeout(suggestTimerRef.current);
     setSuggestLoading(true);
     suggestTimerRef.current = setTimeout(async () => {
-      latestSuggestQueryRef.current = q;
       const res = await searchAllPlayers(q, currentSeasonData, 12);
       if (latestSuggestQueryRef.current !== q) return; // user kept typing
       setSuggestions(res);

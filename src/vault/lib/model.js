@@ -2325,30 +2325,112 @@ function tally(rows, field) {
 // `spent` an outflow.
 const ledgerSign = (r) => (r.logType === 'spent' ? -1 : 1);
 
+// key -> rows (in original order) via sort + binary search. Not a Map: numbers from the export
+// can be picked to collide in a hash table. NaN keys match nothing.
+function groupByNumber(rows, keyOf) {
+  const keys = rows.map(keyOf);
+  const order = rows.map((_, i) => i).filter((i) => !Number.isNaN(keys[i]));
+  order.sort((a, b) => (keys[a] < keys[b] ? -1 : keys[a] > keys[b] ? 1 : a - b));
+  const distinct = [];
+  const groups = [];
+  for (const i of order) {
+    if (!groups.length || keys[i] !== distinct[distinct.length - 1]) {
+      distinct.push(keys[i]);
+      groups.push([]);
+    }
+    groups[groups.length - 1].push(rows[i]);
+  }
+  return (key) => {
+    let lo = 0;
+    let hi = distinct.length;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (distinct[mid] < key) lo = mid + 1;
+      else hi = mid;
+    }
+    return lo < distinct.length && distinct[lo] === key ? groups[lo] : undefined;
+  };
+}
+
 function chainGroup(group, anchor) {
-  const pool = [...group];
+  const balanceBefore = (r) => r.balance - ledgerSign(r) * r.quantity;
+  const withBalance = group.filter((r) => r.balance != null);
+  // Rows by the balance they follow, in file order.
+  const followersOf = groupByNumber(withBalance, balanceBefore);
+  const handedOut = new Map(); // followers -> how many are already placed
+  const taken = new Set();
   const out = [];
   let prev = anchor;
-  while (pool.length) {
-    let idx = prev != null ? pool.findIndex((r) => r.balance != null && r.balance - ledgerSign(r) * r.quantity === prev) : -1;
-    if (idx < 0) {
+  while (out.length < group.length) {
+    let next = null;
+    const followers = prev != null ? followersOf(prev) : undefined;
+    if (followers) {
+      let head = handedOut.get(followers) ?? 0;
+      while (head < followers.length && taken.has(followers[head])) head++;
+      handedOut.set(followers, head);
+      next = followers[head] ?? null;
+    }
+    if (!next) {
       if (prev == null && out.length === 0) {
         // No anchor (the very first events): the head is the row no other leads into.
-        const bals = new Set(pool.map((r) => r.balance));
-        idx = pool.findIndex((r) => r.balance != null && !bals.has(r.balance - ledgerSign(r) * r.quantity));
-        if (idx < 0) idx = 0;
+        const withThatBalance = groupByNumber(withBalance, (r) => r.balance);
+        next = group.find((r) => r.balance != null && !withThatBalance(balanceBefore(r))) ?? group[0];
       } else {
         // Chain broke (gap / ambiguous) — append the rest by balance, best-effort.
-        pool.sort((a, b) => (a.balance ?? 0) - (b.balance ?? 0));
-        out.push(...pool);
+        // No spread here, a huge group overflows the stack.
+        for (const r of group.filter((x) => !taken.has(x)).sort((a, b) => (a.balance ?? 0) - (b.balance ?? 0))) out.push(r);
         break;
       }
     }
-    const [r] = pool.splice(idx, 1);
-    out.push(r);
-    if (r.balance != null) prev = r.balance;
+    taken.add(next);
+    out.push(next);
+    if (next.balance != null) prev = next.balance;
   }
   return out;
+}
+
+// Returns (at, tol) => the earliest unclaimed row whose key is within `tol` of `at` (tol 0 = equal key).
+// Each row is handed out once. Keys must not be NaN.
+function claimIndex(rows, keyOf) {
+  const n = rows.length;
+  const order = rows.map((_, i) => i).sort((a, b) => {
+    const ka = keyOf(rows[a]);
+    const kb = keyOf(rows[b]);
+    return ka < kb ? -1 : ka > kb ? 1 : a - b;
+  });
+  const keys = order.map((i) => keyOf(rows[i]));
+  // Min segment tree over the key-sorted rows, values are indices into `rows`.
+  const tree = new Array(2 * n).fill(Infinity);
+  const leafOf = new Array(n);
+  order.forEach((i, p) => {
+    leafOf[i] = n + p;
+    tree[n + p] = i;
+  });
+  for (let p = n - 1; p > 0; p--) tree[p] = Math.min(tree[2 * p], tree[2 * p + 1]);
+  // `test` has to be true for a suffix of the sorted keys.
+  const firstWhere = (test) => {
+    let lo = 0;
+    let hi = n;
+    while (lo < hi) {
+      const mid = (lo + hi) >> 1;
+      if (test(keys[mid])) hi = mid;
+      else lo = mid + 1;
+    }
+    return lo;
+  };
+  return (at, tol) => {
+    let l = n + firstWhere(tol ? (k) => k - at >= -tol : (k) => k >= at);
+    let r = n + firstWhere(tol ? (k) => k - at > tol : (k) => k > at);
+    let best = Infinity;
+    for (; l < r; l >>= 1, r >>= 1) {
+      if (l & 1) best = Math.min(best, tree[l++]);
+      if (r & 1) best = Math.min(best, tree[--r]);
+    }
+    if (best === Infinity) return null;
+    tree[leafOf[best]] = Infinity;
+    for (let p = leafOf[best] >> 1; p > 0; p >>= 1) tree[p] = Math.min(tree[2 * p], tree[2 * p + 1]);
+    return rows[best];
+  };
 }
 
 // Order ascending chronologically and attach the real signed `delta` (balance
@@ -2532,30 +2614,22 @@ function buildEconomy(byType, auditByType, keys) {
   // when nothing lines up. Claimed rows are consumed, so one grant can never be
   // reported against two charges — that showed both purchases as "1,150 Multibucks +
   // both DLCs" when one of them actually granted 1,000.
-  const boughtEvents = rawLedger.filter((l) => l.logType === 'bought' && l.ms != null);
   const LINK_TOL = 2000; // ms
-  const usedMb = new Set();
-  const usedDlc = new Set();
-  const claim = (pool, used, at, keyOf) => {
-    const free = pool.filter((x) => !used.has(x) && keyOf(x) != null);
-    return free.find((x) => keyOf(x) === at) ?? free.find((x) => Math.abs(keyOf(x) - at) <= LINK_TOL) ?? null;
-  };
+  const claimBought = claimIndex(rawLedger.filter((l) => l.logType === 'bought' && l.ms != null), (b) => b.ms);
+  const claimDlc = claimIndex(dlc.filter((d) => d.ownedSinceMs != null), (d) => d.ownedSinceMs);
   // Exact matches first across ALL charges, so a near-miss can't steal a row that is
   // some other charge's exact partner.
-  for (const pass of ['exact', 'window']) {
+  for (const tol of [0, LINK_TOL]) {
     for (const t of allTransactions) {
       if (!t.isFiat || t.createdMs == null) continue;
       if (t.contents && t.contents.mb != null && t.contents.dlcs.length) continue;
       const mb = t.contents?.mb != null ? null
-        : (pass === 'exact'
-          ? boughtEvents.find((b) => !usedMb.has(b) && b.ms === t.createdMs)
-          : claim(boughtEvents, usedMb, t.createdMs, (b) => b.ms));
-      const dlcs = dlc.filter((d) => !usedDlc.has(d) && d.ownedSinceMs != null &&
-        (pass === 'exact' ? d.ownedSinceMs === t.createdMs : Math.abs(d.ownedSinceMs - t.createdMs) <= LINK_TOL));
+        : claimBought(t.createdMs, 0) ?? (tol ? claimBought(t.createdMs, tol) : null);
+      const dlcs = [];
+      for (let d; (d = claimDlc(t.createdMs, tol)); ) dlcs.push(d);
       if (!mb && !dlcs.length) continue;
-      if (mb) usedMb.add(mb);
       // Remember which charge claimed each DLC row (used below to date it).
-      for (const d of dlcs) { usedDlc.add(d); d.claimedBy = t; }
+      for (const d of dlcs) d.claimedBy = t;
       t.contents = {
         mb: mb ? mb.quantity : (t.contents?.mb ?? null),
         dlcs: [...(t.contents?.dlcs ?? []), ...dlcs.map((d) => ({ dlcId: d.dlcId, name: d.name, url: d.url }))],
@@ -2664,7 +2738,7 @@ function buildEconomy(byType, auditByType, keys) {
       t.contents = { mb: t.contents?.mb ?? (mbLine ? mbLine.amount : null), dlcs: t.contents?.dlcs ?? [], items: t.items.granted };
     }
     const mbCost = t.items.cost.find((c) => /multibucks/i.test(c.name));
-    if (mbCost && t.isLive) mbSpends.push({ ms: t.ms, createdMs: t.createdMs, mb: mbCost.amount, source: t.source, items: t.items.granted, claimed: false });
+    if (mbCost && t.isLive) mbSpends.push({ ms: t.ms, createdMs: t.createdMs, mb: mbCost.amount, source: t.source, items: t.items.granted });
   }
   const topMbSpends = [...mbSpends].sort((a, b) => b.mb - a.mb || (b.ms ?? 0) - (a.ms ?? 0)).slice(0, 8).map((s) => ({ ms: s.ms, mb: s.mb, source: s.source, items: s.items }));
 
@@ -2683,13 +2757,17 @@ function buildEconomy(byType, auditByType, keys) {
   // and are written together, so each spend can say what it bought.
   if (mbSpends.length) {
     mbSpends.sort((a, b) => (a.createdMs ?? 0) - (b.createdMs ?? 0));
+    const spendsOf = groupByNumber(mbSpends.filter((s) => s.createdMs != null), (s) => s.mb);
+    const claimFrom = new Map(); // spends of one amount -> claimIndex
     for (const r of orderedAsc) {
       r.items = null;
       if (r.logType !== 'spent' || r.ms == null) continue;
-      const hit = mbSpends.find((s) => !s.claimed && s.mb === r.quantity && s.createdMs != null && Math.abs(s.createdMs - r.ms) <= LINK_TOL);
-      if (!hit) continue;
-      hit.claimed = true;
-      r.items = hit.items;
+      const sameAmount = spendsOf(r.quantity);
+      if (!sameAmount) continue;
+      let claim = claimFrom.get(sameAmount);
+      if (!claim) claimFrom.set(sameAmount, (claim = claimIndex(sameAmount, (s) => s.createdMs)));
+      const hit = claim(r.ms, LINK_TOL);
+      if (hit) r.items = hit.items;
     }
   }
 
