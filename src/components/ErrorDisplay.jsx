@@ -1,9 +1,12 @@
-import { useState } from 'react';
+import { useLayoutEffect, useState } from 'react';
 import { AlertTriangle, ChevronDown, ChevronRight, RefreshCw, LifeBuoy, Home } from 'lucide-react';
 
 export const ErrorDisplay = ({ error, onRetry, variant = 'page', title = 'Connection Issue', onGoHome }) => {
   const [showDetails, setShowDetails] = useState(false);
   const isPage = variant === 'page';
+
+  // Or the static spray page stays on top.
+  useLayoutEffect(() => { document.querySelectorAll('[data-prerender]').forEach((el) => el.remove()); }, []);
 
   // Determine container sizing based on variant
   const containerClass = isPage

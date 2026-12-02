@@ -3,21 +3,13 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { SEASONS, currentSeasonKey } from '../services/historicalDataService';
 import { isValidEmbarkId } from '../utils/urlHandler';
 import { SITE_URL, SITE_NAME } from '../constants';
+import WEAPON_NAMES from '../data/recoil/weaponNames.json';
 
 // Encode an Embark ID for an /og/ image path (mirrors id-api.js encodeForPath).
 const encodeForPath = (s) => encodeURIComponent(s).replace(/%23/g, '+');
 
 // functions/[[path]].js and the static tags in index.html.
 const OG_IMAGE_BASE = 'https://thefinals-api.s4nt0s.eu';
-
-// Slug -> display name for spray-pattern weapon pages. Kept in sync with
-// functions/[[path]].js (edge SEO) and src/data/recoil/weapons.json.
-const WEAPON_NAMES = {
-  '93r': '93R', 'arn-220': 'ARN-220', 'h-plus-infuser': 'H+ INFUSER', 'lh1': 'LH1',
-  'm11': 'M11', 'v9s': 'V9S', 'xp-54': 'XP-54', 'akm': 'AKM', 'cb-01-repeater': 'CB-01 REPEATER',
-  'chimera-xb': 'CHIMERA-XB', 'famas': 'FAMAS', 'fcar': 'FCAR', 'p90': 'P90', 'pike-556': 'PIKE-556',
-  'r-357': 'R .357', 'bfr-titan': 'BFR TITAN', 'lewis-gun': 'LEWIS GUN', 'm60': 'M60', 'shak-50': 'SHAK-50',
-};
 
 // Hand-picked allowlist for search text reflected into page metadata: narrower than
 // parseSearchQuery accepts, not tied to isValidEmbarkId. Sync with functions/[[path]].js.

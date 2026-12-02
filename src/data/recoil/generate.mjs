@@ -40,6 +40,9 @@ const round = (n, p = 2) => {
   return Math.round(n * f) / f;
 };
 
+// Display names that differ from the capture file name.
+const DISPLAY_NAMES = { 'h-plus-infuser': 'H+ INFUSER', 'cb-01-repeater': 'CB-01 REPEATER', 'r-357': 'R .357' };
+
 const slug = (name) =>
   name.toLowerCase().trim()
     .replace(/\+/g, '-plus')
@@ -84,7 +87,7 @@ for (const cls of CLASSES) {
     const key = slug(name);
     weapons.push({
       key,
-      name,
+      name: DISPLAY_NAMES[key] || name,
       class: cls,
       fireMode: FIRE_MODES[key] || 'auto',
       rpm,
@@ -104,6 +107,10 @@ weapons.sort((a, b) =>
 
 const out = join(__dirname, 'weapons.json');
 writeFileSync(out, JSON.stringify(weapons));
+
+// Slug -> name, for SEOHead.jsx and functions/[[path]].js.
+const names = Object.fromEntries(weapons.map((w) => [w.key, w.name]));
+writeFileSync(join(__dirname, 'weaponNames.json'), `${JSON.stringify(names, null, 2)}\n`);
 
 const kb = (JSON.stringify(weapons).length / 1024).toFixed(1);
 console.log(`Wrote ${weapons.length} weapons to ${out} (${kb} KB)`);

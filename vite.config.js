@@ -5,6 +5,7 @@ import fs from 'node:fs';
 import { createHash } from 'node:crypto';
 import { mapTunerPlugin } from './tools/vite-map-tuner.js';
 import { historicalDataPlugin } from './tools/vite-historical-data.js';
+import { sprayPrerenderPlugin } from './tools/vite-spray-prerender.js';
 
 export default defineConfig({
   // mmdb-lib (offline GeoIP, lazy-loaded in the vault) imports Node's `net` for IP validation; pointed at a tiny browser shim.
@@ -70,6 +71,7 @@ export default defineConfig({
         },
       },
     },
+    sprayPrerenderPlugin(),
     {
       name: 'strip-private-fixtures',
       apply: 'build',

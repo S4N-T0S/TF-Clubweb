@@ -6,6 +6,7 @@
 }
 
 @source './**/*.{js,ts,jsx,tsx}';
+@source '../tools/vite-spray-prerender.js';
 
 /*
   If we ever want to remove these styles, we need to add an explicit border
@@ -105,6 +106,11 @@ html:hover {
 
 body {
   @apply min-h-screen bg-gray-900;
+}
+
+/* Static spray page shows until the app removes it. */
+#prerender ~ #root {
+  display: none;
 }
 
 .scrollbar-thin::-webkit-scrollbar {

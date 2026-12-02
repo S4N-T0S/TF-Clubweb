@@ -1,4 +1,4 @@
-import { Component, Suspense, lazy, useState } from 'react';
+import { Component, Suspense, lazy, useLayoutEffect, useState } from 'react';
 import { AlertTriangle, RefreshCw, X } from 'lucide-react';
 import { LoadingDisplay } from './LoadingDisplay';
 
@@ -19,6 +19,9 @@ class ChunkErrorBoundary extends Component {
 }
 
 const ErrorPanel = ({ variant, onClose }) => {
+  // Or the static spray page stays on top.
+  useLayoutEffect(() => { document.querySelectorAll('[data-prerender]').forEach((el) => el.remove()); }, []);
+
   const panel = (
     <div className="relative w-full max-w-sm bg-gray-800 rounded-xl border border-gray-700 shadow-2xl p-6 text-center">
       {onClose && (

@@ -1,7 +1,7 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { Crosshair, Scaling, PlayCircle } from 'lucide-react';
-import { loadWeapons, getGlobalBounds, getGlobalPatternBounds, WEAPON_CLASSES, CLASS_ACCENT, FIRE_MODE_META, weaponVideoSrc, weaponIconSrc, hasRecoil } from '../../data/recoil';
+import { getGlobalBounds,getGlobalPatternBounds, WEAPON_CLASSES, CLASS_ACCENT, FIRE_MODE_META, weaponVideoSrc, weaponIconSrc, hasRecoil } from '../../data/recoil';
 import { LoadingDisplay } from '../LoadingDisplay';
 import { RecoilViewer } from '../recoil/RecoilViewer';
 import { getStoredSpraySettings, setStoredSpraySettings } from '../../services/localStorageManager';
@@ -76,6 +76,14 @@ const FireModeBadge = ({ mode, className = '' }) => {
 
 const DEFAULT_WEAPON = 'akm';
 
+let weaponsCache = null;
+const loadWeapons = async () => {
+  if (weaponsCache) return weaponsCache;
+  const mod = await import('../../data/recoil/weapons.json');
+  weaponsCache = mod.default;
+  return weaponsCache;
+};
+
 const StatBox = ({ label, value }) => (
   <div className="bg-gray-900/60 rounded-lg px-3 py-2 border border-gray-700">
     <div className="text-xs text-gray-400 uppercase tracking-wide">{label}</div>
@@ -91,7 +99,8 @@ export const SprayPatternsView = () => {
   // the URL no longer points at the spray page. Used to pause the background.
   const overlayOpen = !location.pathname.startsWith('/spray-patterns');
   const [weapons, setWeapons] = useState(null);
-  
+  const [loadError, setLoadError] = useState(null);
+
   // Stored Spray Preferences
   const [spraySettings, setSpraySettings] = useState(getStoredSpraySettings);
   const updateSpraySetting = useCallback((updates) => {
@@ -115,7 +124,7 @@ export const SprayPatternsView = () => {
 
   useEffect(() => {
     let alive = true;
-    loadWeapons().then((w) => { if (alive) setWeapons(w); });
+    loadWeapons().then((w) => { if (alive) setWeapons(w); }, (e) => { if (alive) setLoadError(e); });
     return () => { alive = false; };
   }, []);
 
@@ -169,6 +178,18 @@ export const SprayPatternsView = () => {
     setVideoReady(true);
   }, []);
 
+  // Replaces the static page. Kept in sync with tools/vite-spray-prerender.js.
+  const [prerendered] = useState(() => Boolean(document.getElementById('prerender')));
+  useLayoutEffect(() => {
+    if (!selected) return;
+    const focused = document.activeElement?.closest('[data-prerender] a')?.getAttribute('href');
+    document.querySelectorAll('[data-prerender]').forEach((el) => el.remove());
+    if (focused) [...document.querySelectorAll('#root a')].find((a) => a.getAttribute('href') === focused)?.focus({ preventScroll: true });
+  }, [selected]);
+
+  // Caught by LazyBoundary.
+  if (loadError) throw loadError;
+
   if (!weapons || !selected) {
     return <LoadingDisplay variant="component" message="Loading recoil data..." />;
   }
@@ -185,7 +206,7 @@ export const SprayPatternsView = () => {
   const recoil = hasRecoil(selected);
 
   return (
-    <div className="animate-fade-in-up">
+    <div className={prerendered ? undefined : 'animate-fade-in-up'}>
       <div className="mb-5">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
           <Crosshair className="w-6 h-6 text-blue-400 shrink-0" />

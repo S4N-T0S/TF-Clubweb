@@ -62,14 +62,6 @@ export function weaponIconSrc(weapon) {
   return `/vault/weapons/${slug}.webp`;
 }
 
-let cache = null;
-export async function loadWeapons() {
-  if (cache) return cache;
-  const mod = await import('./weapons.json');
-  cache = mod.default;
-  return cache;
-}
-
 // Largest absolute X/Y across every weapon, used to derive a single shared
 // scale so low-recoil and high-recoil weapons stay visually proportional.
 export function getGlobalBounds(weapons) {

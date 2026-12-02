@@ -1,4 +1,5 @@
 /* global HTMLRewriter */
+import WEAPON_NAMES from '../src/data/recoil/weaponNames.json' with { type: 'json' };
 
 /**
  * Cloudflare Pages Function for Edge SEO (Dynamic Rendering)
@@ -85,15 +86,6 @@ const OG_IMAGE_BASE = 'https://thefinals-api.s4nt0s.eu';
 const CURRENT_SEASON_NUM = 12;
 const CURRENT_SEASON_KEY = `S${CURRENT_SEASON_NUM}`;
 
-// Slug -> display name for spray-pattern weapon pages.
-// Kept in sync with SEOHead.jsx and src/data/recoil/weapons.json.
-const WEAPON_NAMES = {
-  '93r': '93R', 'arn-220': 'ARN-220', 'h-plus-infuser': 'H+ INFUSER', 'lh1': 'LH1',
-  'm11': 'M11', 'v9s': 'V9S', 'xp-54': 'XP-54', 'akm': 'AKM', 'cb-01-repeater': 'CB-01 REPEATER',
-  'chimera-xb': 'CHIMERA-XB', 'famas': 'FAMAS', 'fcar': 'FCAR', 'p90': 'P90', 'pike-556': 'PIKE-556',
-  'r-357': 'R .357', 'bfr-titan': 'BFR TITAN', 'lewis-gun': 'LEWIS GUN', 'm60': 'M60', 'shak-50': 'SHAK-50',
-};
-
 // Hand-picked allowlist for search text reflected into page metadata: narrower than
 // parseSearchQuery accepts, not tied to isValidEmbarkId. Sync with SEOHead.jsx.
 const SEARCH_QUERY_PATTERN = /^[\p{L}\p{N} _.#[\]-]{1,50}$/u;
@@ -119,7 +111,7 @@ const STATIC_ASSET_REGEX = /\.(js|css|png|jpe?g|gif|svg|ico|webp|woff2?|ttf|eot|
 /**
  * Sanitise HTML
  */
-function escapeHTML(str) {
+export function escapeHTML(str) {
   if (!str) return '';
   return String(str).replace(/[&<>"']/g, match => {
     const escapeMap = {
@@ -209,7 +201,7 @@ function parseMultipleUsernames(urlString) {
  * Generates the SEO metadata based on the current requested pathname.
  * SEOHead.jsx.
  */
-function generateMetadata(url) {
+export function generateMetadata(url) {
   const path = url.pathname;
   let canonicalPath = path;
   let canonicalSearch = '';
@@ -498,26 +490,42 @@ function generateMetadata(url) {
   return meta;
 }
 
+// Shared with tools/vite-spray-prerender.js.
+export function headTags(meta, mark = '') {
+  let tags = '';
+  if (meta.noindex) {
+    tags += `<meta name="robots" content="noindex, nofollow"${mark} />\n`;
+  }
+  if (meta.url) {
+    tags += `<meta property="og:url" content="${escapeHTML(meta.url)}"${mark} />\n`;
+    tags += `<link rel="canonical" href="${escapeHTML(meta.url)}"${mark} />\n`;
+  }
+  tags += `<meta name="twitter:title" content="${escapeHTML(meta.title)}"${mark} />\n`;
+  tags += `<meta name="twitter:description" content="${escapeHTML(meta.description)}"${mark} />\n`;
+  if (meta.jsonLd) {
+    // <-escape so no `</script>` sequence can appear inside the JSON.
+    const json = JSON.stringify(meta.jsonLd).replace(/</g, '\\u003c');
+    tags += `<script type="application/ld+json"${mark}>${json}</script>\n`;
+  }
+  return tags;
+}
+
+export const META_FIELDS = {
+  'description': 'description', 'og:description': 'description', 'og:title': 'title', 'keywords': 'keywords',
+  'og:image': 'image', 'twitter:image': 'image', 'og:image:alt': 'imageAlt',
+};
+
+// Static spray pages already carry these.
+const PRERENDERED_META = ['og:url', 'twitter:title', 'twitter:description'];
+const dropElement = { element: (element) => element.remove() };
+
 // Appends missing tags dynamically
 class HeadHandler {
   constructor(meta) {
     this.meta = meta;
   }
   element(element) {
-    if (this.meta.noindex) {
-      element.append(`<meta name="robots" content="noindex, nofollow" />\n`, { html: true });
-    }
-    if (this.meta.url) {
-      element.append(`<meta property="og:url" content="${escapeHTML(this.meta.url)}" />\n`, { html: true });
-      element.append(`<link rel="canonical" href="${escapeHTML(this.meta.url)}" />\n`, { html: true });
-    }
-    element.append(`<meta name="twitter:title" content="${escapeHTML(this.meta.title)}" />\n`, { html: true });
-    element.append(`<meta name="twitter:description" content="${escapeHTML(this.meta.description)}" />\n`, { html: true });
-    if (this.meta.jsonLd) {
-      // <-escape so no `</script>` sequence can appear inside the JSON.
-      const json = JSON.stringify(this.meta.jsonLd).replace(/</g, '\\u003c');
-      element.append(`<script type="application/ld+json">${json}</script>\n`, { html: true });
-    }
+    element.append(headTags(this.meta), { html: true });
   }
 }
 
@@ -536,17 +544,10 @@ class MetaHandler {
   }
   element(element) {
     const name = element.getAttribute('name') || element.getAttribute('property');
-    
-    if (['description', 'og:description'].includes(name)) {
-      element.setAttribute('content', this.meta.description);
-    } else if (name === 'og:title') {
-      element.setAttribute('content', this.meta.title);
-    } else if (name === 'keywords') {
-      element.setAttribute('content', this.meta.keywords);
-    } else if (['og:image', 'twitter:image'].includes(name)) {
-      element.setAttribute('content', this.meta.image);
-    } else if (name === 'og:image:alt') {
-      element.setAttribute('content', this.meta.imageAlt);
+    if (Object.hasOwn(META_FIELDS, name)) {
+      element.setAttribute('content', this.meta[META_FIELDS[name]]);
+    } else if (PRERENDERED_META.includes(name)) {
+      element.remove();
     }
   }
 }
@@ -574,6 +575,14 @@ export async function onRequest({ request, next }) {
   // The hub lives at `/`.
   if (parts[0] === 'hub') {
     return Response.redirect(`${url.origin}/${url.search}`, 301);
+  }
+
+  // Weapon pages exist in lower case only.
+  if (parts[0] === 'spray-patterns' && parts.length === 2) {
+    const slug = parts[1].toLowerCase();
+    if (slug !== parts[1] && Object.hasOwn(WEAPON_NAMES, slug)) {
+      return Response.redirect(`${url.origin}/spray-patterns/${slug}${url.search}`, 301);
+    }
   }
 
   const fromOldHost = (request.headers.get('Referer') || '').startsWith(`https://${OLD_HOST}/`);
@@ -619,7 +628,9 @@ export async function onRequest({ request, next }) {
     rewriter = rewriter
       .on('head', new HeadHandler(meta))
       .on('title', new TitleHandler(meta))
-      .on('meta', new MetaHandler(meta));
+      .on('meta', new MetaHandler(meta))
+      .on('link[rel="canonical"]', dropElement)
+      .on('script[type="application/ld+json"]', dropElement);
   }
 
   const rewritten = rewriter.transform(response);
