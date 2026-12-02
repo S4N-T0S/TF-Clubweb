@@ -4,7 +4,8 @@ import { Pagination } from '../Pagination';
 import { BackToTop } from '../BackToTop';
 import { useSwipe } from '../../hooks/useSwipe';
 import { SortButton } from '../SortButton';
-import { useRef, useMemo } from 'react';
+import { useRef, useMemo, useState, useLayoutEffect, useEffect, useId } from 'react';
+import { createPortal } from 'react-dom';
 import { ChevronDown } from 'lucide-react';
 import { useSearchParams, useLocation } from 'react-router-dom';
 import { ClubTag } from '../ClubTag';
@@ -20,6 +21,94 @@ const NoResultsMessage = () => {
     </div>
   );
 };
+
+let closeOpenTip = null;
+
+const InfoTip = ({ label, title, children }) => {
+  const [open, setOpen] = useState(false);
+  const [pos, setPos] = useState(null);
+  const buttonRef = useRef(null);
+  const tipRef = useRef(null);
+  const hoverRef = useRef(false);
+  const id = useId();
+
+  useLayoutEffect(() => {
+    if (!open) { setPos(null); return; }
+    const b = buttonRef.current.getBoundingClientRect();
+    const t = tipRef.current.getBoundingClientRect();
+    const margin = 8;
+    const left = Math.min(Math.max(b.left + b.width / 2 - t.width / 2, margin), window.innerWidth - t.width - margin);
+    const below = b.bottom + 6;
+    const top = below + t.height > window.innerHeight - margin ? b.top - 6 - t.height : below;
+    setPos({ left, top });
+  }, [open]);
+
+  useEffect(() => {
+    if (!open) return;
+    const close = () => setOpen(false);
+    closeOpenTip?.();
+    closeOpenTip = close;
+    const onPointerDown = (e) => {
+      if (!buttonRef.current?.contains(e.target) && !tipRef.current?.contains(e.target)) close();
+    };
+    const onKey = (e) => { if (e.key === 'Escape') { close(); buttonRef.current?.focus(); } };
+    document.addEventListener('pointerdown', onPointerDown);
+    document.addEventListener('keydown', onKey);
+    window.addEventListener('scroll', close, true);
+    window.addEventListener('resize', close);
+    return () => {
+      if (closeOpenTip === close) closeOpenTip = null;
+      document.removeEventListener('pointerdown', onPointerDown);
+      document.removeEventListener('keydown', onKey);
+      window.removeEventListener('scroll', close, true);
+      window.removeEventListener('resize', close);
+    };
+  }, [open]);
+
+  return (
+    <>
+      <button
+        ref={buttonRef}
+        type="button"
+        aria-expanded={open}
+        aria-describedby={open ? id : undefined}
+        onPointerEnter={(e) => { if (e.pointerType === 'mouse') { hoverRef.current = true; setOpen(true); } }}
+        onPointerLeave={(e) => { if (e.pointerType === 'mouse') { hoverRef.current = false; setOpen(false); } }}
+        onFocus={(e) => { if (e.target.matches(':focus-visible')) setOpen(true); }}
+        onBlur={() => { if (!hoverRef.current) setOpen(false); }}
+        onClick={() => setOpen(o => hoverRef.current || !o)}
+        className="cursor-help rounded-sm text-left underline decoration-dotted decoration-gray-500 underline-offset-4 hover:decoration-gray-300 aria-expanded:decoration-gray-300 focus-visible:outline-hidden focus-visible:ring-2 focus-visible:ring-blue-500 transition-colors"
+      >
+        {label}
+      </button>
+      {open && createPortal(
+        <div
+          ref={tipRef}
+          id={id}
+          role="tooltip"
+          style={{ left: pos?.left ?? 0, top: pos?.top ?? 0, visibility: pos ? 'visible' : 'hidden' }}
+          className="fixed z-60 w-max max-w-[min(16rem,calc(100vw-16px))] rounded-lg bg-gray-900 border border-gray-700 px-3 py-2 text-xs font-normal text-left leading-relaxed text-gray-300 shadow-xl"
+        >
+          <div className="font-semibold text-gray-100">{title}</div>
+          {children}
+        </div>,
+        document.body
+      )}
+    </>
+  );
+};
+
+const MembersLabel = () => (
+  <InfoTip label="Members" title="Members in the Top 10k">
+    Only players ranked in the Top 10k are visible on the leaderboard, so members below it aren&apos;t counted.
+  </InfoTip>
+);
+
+const AvgScoreLabel = () => (
+  <InfoTip label="Avg Score" title="Average score per member">
+    Total Score divided by Members.
+  </InfoTip>
+);
 
 const ClubRow = ({ club, onClubClick, isMobile, selectedSeason }) => {
   // Mobile row rendering
@@ -42,13 +131,13 @@ const ClubRow = ({ club, onClubClick, isMobile, selectedSeason }) => {
           />
         </div>
         <div className="flex justify-between items-center">
-          <div className="text-gray-400">Members in Top 10k</div>
+          <div className="text-gray-400"><MembersLabel /></div>
           <div className="text-gray-300 font-semibold">
             {club.memberCount.toLocaleString()}
           </div>
         </div>
         <div className="flex justify-between items-center">
-          <div className="text-gray-400">Avg Score</div>
+          <div className="text-gray-400"><AvgScoreLabel /></div>
           <div className="text-gray-300 font-semibold">
             {Math.round(club.averageScore).toLocaleString()}
           </div>
@@ -246,7 +335,7 @@ export const ClubsView = ({ topClubs, onClubClick, isMobile }) => {
                   </th>
                   <th className="px-4 py-2 text-left text-gray-300">
                     <div className="flex items-center">
-                      Members in Top10k
+                      <MembersLabel />
                       <SortButton
                         field="memberCount"
                         sortConfig={sortConfig}
@@ -256,7 +345,7 @@ export const ClubsView = ({ topClubs, onClubClick, isMobile }) => {
                   </th>
                   <th className="px-4 py-2 text-left text-gray-300">
                     <div className="flex items-center">
-                      Avg Score
+                      <AvgScoreLabel />
                       <SortButton
                         field="averageScore"
                         sortConfig={sortConfig}
