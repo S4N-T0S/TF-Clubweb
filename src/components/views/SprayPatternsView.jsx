@@ -33,7 +33,7 @@ const WeaponVideo = ({ weapon, videoRef, sync, onReady }) => {
 
   return (
     <div className="bg-gray-800/60 rounded-2xl border border-gray-700 p-3">
-      <h4 className="text-white font-semibold text-sm mb-2 px-1">{weapon.name} in-game clip</h4>
+      <h3 className="text-white font-semibold text-sm mb-2 px-1">{weapon.name} in-game clip</h3>
       {error ? (
         <div className="w-full aspect-video rounded-xl bg-gray-900 border border-gray-700 flex items-center justify-center text-gray-500 text-xs text-center px-4">
           No gameplay clip available yet for {weapon.name}.
@@ -187,10 +187,12 @@ export const SprayPatternsView = () => {
   return (
     <div className="animate-fade-in-up">
       <div className="mb-5">
-        <h2 className="text-2xl font-bold text-white flex items-center gap-2">
-          <Crosshair className="w-6 h-6 text-blue-400" />
-          THE FINALS Spray Patterns &amp; Recoil Guide
-        </h2>
+        <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+          <Crosshair className="w-6 h-6 text-blue-400 shrink-0" />
+          {weaponSlug === selected.key
+            ? `${selected.name} Spray Pattern & Recoil`
+            : 'THE FINALS Spray Patterns & Recoil Guide'}
+        </h1>
         <p className="text-sm text-gray-400 mt-1 max-w-3xl text-pretty">
           Real spray patterns captured from in-game footage for {weapons.length} of THE FINALS&apos; guns,
           from pistols and SMGs to rifles and LMGs. See where each bullet lands, then follow the control
@@ -233,13 +235,13 @@ export const SprayPatternsView = () => {
       <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr] gap-6 lg:items-start">
         <div className="bg-gray-800/60 rounded-2xl border border-gray-700 p-4 flex flex-col items-center">
           <div className="w-full flex items-center justify-between mb-3">
-            <h3 className={`text-xl font-bold ${accent.text} flex items-center gap-2`}>
+            <h2 className={`text-xl font-bold ${accent.text} flex items-center gap-2`}>
               <span className="w-10 h-10 rounded-lg overflow-hidden bg-linear-to-b from-gray-300 to-gray-400 ring-1 ring-black/25 shrink-0">
                 <img key={selected.key} src={iconSrc} alt={`${selected.name} weapon render`} className="w-full h-full object-cover" />
               </span>
               {selected.name}
               <FireModeBadge mode={selected.fireMode} />
-            </h3>
+            </h2>
             <button
               onClick={() => updateSpraySetting({ uniform: !uniform, hasToggledUniform: true })}
               aria-pressed={uniform}
@@ -291,7 +293,7 @@ export const SprayPatternsView = () => {
           </div>
 
           <div className="bg-gray-800/60 rounded-2xl border border-gray-700 p-5 text-sm text-gray-300 leading-relaxed">
-            <h4 className="text-white font-semibold mb-2">Reading the {selected.name}</h4>
+            <h3 className="text-white font-semibold mb-2">Reading the {selected.name}</h3>
             {recoil ? (
               <p>
                 The <span className="text-gray-100 font-medium">Spray Pattern</span> panel shows where each bullet

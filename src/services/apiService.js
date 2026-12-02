@@ -2,7 +2,7 @@
 const useLocalApi = import.meta.env.MODE === 'dev_local';
 
 export const API = {
-  BASE_URL: useLocalApi ? 'http://localhost:3000' : 'https://api.ogclub.s4nt0s.eu',
+  BASE_URL: useLocalApi ? 'http://localhost:3000' : 'https://thefinals-api.s4nt0s.eu',
   AUTH_TOKEN: 'not-secret',
 };
 

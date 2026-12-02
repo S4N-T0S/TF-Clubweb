@@ -1,53 +1,32 @@
-## [OG] - About the OG Club
+## [ABOUT] - About
 
-The 'Original Goats' [OG] is a community of dedicated, high-skill players in The Finals. We are actively looking for members who share our passion for competitive play and good sportsmanship.
+THE FINALS Tracker is an unofficial, community-run tracker for the ranked leaderboard of THE FINALS. It was previously called the OG Club Dashboard and lived at ogclub.s4nt0s.eu. Old links redirect here.
 
-+++How to Join+++
+### What it tracks
 
-### The Club Is Currently Closed
+*   **Leaderboard:** the live ranked top 10,000, refreshed about every 20 minutes, plus the final standings of every season since the Open Beta.
+*   **Rank graphs:** each player's rank and rank score over time, from Season 5 onwards.
+*   **Player history:** a player's standings across seasons, with name changes, linked platform names and club moves.
+*   **Clubs:** clubs ranked by their members' combined rank score, from Season 5 onwards.
+*   **Events:** name changes, club moves, large rank score adjustments and suspected bans, from Season 7 onwards.
+*   **Spray patterns:** recoil patterns measured from in-game footage, with a practice trainer.
+*   **Data Vault:** an offline viewer for the GDPR export Embark sends you. Nothing is uploaded.
 
-The OG Club is **not open to general applications**. There is no application form or recruiter to message. You can only join through one of the two routes below.
++++Where the data comes from+++
 
-### Route 1 — Vouch + Activity
+The leaderboard, clubs, graphs and events are all built from Embark's public ranked leaderboard.
 
-You must be **directly vouched by an existing OG member**, and you must also meet the activity requirement:
+A suspected ban means a high-ranked player disappeared from the leaderboard. It is an inference, not a statement from Embark, and it is marked resolved if the player reappears.
 
-*   **Competitive Rank:** Have finished at least **Diamond in one of the last two competitive seasons**.
-
-A vouch alone is not enough without the rank, and the rank alone is not enough without a vouch.
-
-### Route 2 — Established Community Member
-
-The requirements above may be waived for established figures in The Finals community, such as:
-
-*   A **streamer** / content creator
-*   A **community moderator**
-*   A **developer**
-*   A **professional player**
-
-### Community Expectations
-
-These rules of conduct apply to all members:
-
-1.  **Fair Play:** Members are not expected to help eachother in public matches. Do whatever you like, do not get upset if you're griefed by a fellow member.
-2.  **Good Reputation:** Be a respectable and non-toxic player. The use of exploits or cheating is strictly forbidden.
-3.  **Perpetual Requirements:** These standards are continuous. Failing to uphold them during your time in the club may result in removal.
-
-+++Club Governance+++
-
-For simplicity and to foster a connected environment, the club operates directly out of the Ruby Grind Discord server.
-
-While our club has designated admins who hold power to make decisions, we are founded on the principle of community governance. Any member of the OG Club is free to make an appeal regarding an administrative decision.
-
-At that point, the final decision will be made democratically by the OG Club members via a poll. This ensures that while our admins can lead effectively, the ultimate authority rests with the community.
+This site is not affiliated with Embark Studios.
 
 ## [TIPS] - Tips & Tricks
 
-Here are a few tips to help you get the most out of the dashboard.
+Here are a few tips to help you get the most out of the site.
 
 +++Advanced Searching+++
 
-The search bars in this dashboard support a powerful syntax to help you find exactly what you're looking for. The rules are consistent everywhere.
+The search bars on this site support a powerful syntax to help you find exactly what you're looking for. The rules are consistent everywhere.
 
 *   **Exact Club Search**
     To find players in one specific club, enclose the club tag in full brackets.
@@ -93,12 +72,57 @@ Because they really are separate clubs, the Clubs view ranks an official club on
 
 One nuance for historical seasons: clubs are shown with the tag they actually wore **at the time**. Team Secret's club, for example, spent Season 9 as `official:[TSORG] TEAM SECRET` — its [TS] display override did not exist yet (in leaderboards) — so that is exactly what the Season 9 views show, teal highlight included. The hover tooltip still names the organisation, which is how you can tell it is the same club that displays as [TS] today.
 
+## [OG] - The OG Club
+
+The 'Original Goats' [OG] is a community of dedicated, high-skill players in The Finals. This site began as the club's stats page, and the club roster is still here under Members. We are actively looking for members who share our passion for competitive play and good sportsmanship.
+
++++How to Join+++
+
+### The Club Is Currently Closed
+
+The OG Club is **not open to general applications**. There is no application form or recruiter to message. You can only join through one of the two routes below.
+
+### Route 1 — Vouch + Activity
+
+You must be **directly vouched by an existing OG member**, and you must also meet the activity requirement:
+
+*   **Competitive Rank:** Have finished at least **Diamond in one of the last two competitive seasons**.
+
+A vouch alone is not enough without the rank, and the rank alone is not enough without a vouch.
+
+### Route 2 — Established Community Member
+
+The requirements above may be waived for established figures in The Finals community, such as:
+
+*   A **streamer** / content creator
+*   A **community moderator**
+*   A **developer**
+*   A **professional player**
+
+### Community Expectations
+
+These rules of conduct apply to all members:
+
+1.  **Fair Play:** Members are not expected to help eachother in public matches. Do whatever you like, do not get upset if you're griefed by a fellow member.
+2.  **Good Reputation:** Be a respectable and non-toxic player. The use of exploits or cheating is strictly forbidden.
+3.  **Perpetual Requirements:** These standards are continuous. Failing to uphold them during your time in the club may result in removal.
+
++++Club Governance+++
+
+For simplicity and to foster a connected environment, the club operates directly out of the Ruby Grind Discord server.
+
+While our club has designated admins who hold power to make decisions, we are founded on the principle of community governance. Any member of the OG Club is free to make an appeal regarding an administrative decision.
+
+At that point, the final decision will be made democratically by the OG Club members via a poll. This ensures that while our admins can lead effectively, the ultimate authority rests with the community.
+
 ## [API] - API Documentation
 
-This dashboard is powered by a public API. Below are the details for developers who wish to interact with the data programmatically.
+This site is powered by a public API. Below are the details for developers who wish to interact with the data programmatically.
 ```http
-https://API.ogclub.s4nt0s.eu
+https://thefinals-api.s4nt0s.eu
 ```
+
+The previous address, `https://api.ogclub.s4nt0s.eu`, still works.
 
 #### Core Concepts
 

@@ -4,6 +4,7 @@ import { Crown, House, Globe, Trophy, Zap, Crosshair, UserSearch, Users, ShieldC
 import { SiDiscord } from 'react-icons/si';
 import { ThemeSwitcher } from '../ThemeSwitcher';
 import { DiscordLink } from '../DiscordGate';
+import { SITE_NAME } from '../../constants';
 
 const GHOST_ICON_CLASS =
   'flex items-center justify-center rounded-lg p-2 text-gray-400 transition-colors hover:bg-gray-800 hover:text-white';
@@ -164,15 +165,15 @@ export const AppNavBar = ({ activeTab, isMobile, onOpenSearch, onOpenMembers, on
   return (
     <header className="sticky top-0 z-40 bg-gray-900/95 backdrop-blur border-b border-gray-700">
       <div className="max-w-7xl mx-auto px-4 flex items-center gap-1 h-12 md:h-14">
-        <Link to="/hub" className="mr-2 flex items-center gap-2 whitespace-nowrap font-bold text-white">
+        <Link to="/" className="mr-2 flex items-center gap-2 whitespace-nowrap font-bold text-white">
           <Crown className="w-5 h-5 text-yellow-400" />
-          OG Club
+          {SITE_NAME}
         </Link>
 
         {!isMobile ? (
           <>
             <nav aria-label="Primary" className="flex h-full items-stretch">
-              <TabLink to="/hub" icon={House} label="Hub" active={activeTab === 'hub'} />
+              <TabLink to="/" icon={House} label="Hub" active={activeTab === 'hub'} />
               <TabLink to="/leaderboard" icon={Globe} label="Leaderboard" active={activeTab === 'global'} />
               <TabLink to="/clubs" icon={Trophy} label="Clubs" active={activeTab === 'clubs'} />
               <TabLink to="/events" icon={Zap} label="Events" active={activeTab === 'events'} showDot={hasNewEvents} />

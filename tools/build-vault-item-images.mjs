@@ -27,7 +27,7 @@ const MANIFEST = join(ROOT, 'src', 'vault', 'lib', 'itemManifest.json');
 const LIMIT = Number(opt('--limit', 0));
 const SIZE = 192;
 const WIKI = 'https://www.thefinals.wiki/w';
-const UA = { 'User-Agent': 'ogclub-vault-item-images/1.0 (https://ogclub.s4nt0s.eu/gdpr-vault)' };
+const UA = { 'User-Agent': 'thefinals-vault-item-images/1.0 (https://thefinals.s4nt0s.eu/gdpr-vault)' };
 const PAUSE_MS = 250;
 const WORKERS = 3;
 

@@ -1,5 +1,6 @@
 import { Link } from 'react-router-dom';
 import { Crown, Globe, Trophy, Crosshair, Sparkles, Zap, ShieldCheck } from 'lucide-react';
+import { SITE_NAME } from '../../constants';
 
 // Feature tiles.
 const FEATURES = [
@@ -72,11 +73,12 @@ export const HubView = () => {
     <div className="animate-fade-in-up">
       <div className="text-center bg-gray-700/50 px-6 py-4 rounded-2xl mb-8 shadow-xl border border-gray-600">
         <Crown className="w-14 h-14 text-yellow-400 mx-auto mb-3" />
-        <h2 className="text-3xl font-bold text-white mb-2">OG Club Dashboard</h2>
-        <p className="text-gray-400 max-w-md mx-auto">
-          The central hub for THE FINALS leaderboard statistics, history tracking,
-          weapon guides and club management.
+        <h1 className="text-3xl font-bold text-white mb-2">{SITE_NAME}</h1>
+        <p className="text-gray-400 max-w-xl mx-auto text-pretty">
+          Live ranked leaderboard for THE FINALS with rank score graphs, player history across
+          every season, club rankings, bans and name changes, and weapon spray patterns.
         </p>
+        <p className="text-xs text-gray-500 mt-2">Formerly the OG Club Dashboard</p>
       </div>
 
       <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-4">

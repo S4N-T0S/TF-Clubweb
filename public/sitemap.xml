@@ -1,157 +1,188 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url>
-    <loc>https://ogclub.s4nt0s.eu/hub</loc>
+    <loc>https://thefinals.s4nt0s.eu/</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>1.0</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/leaderboard</loc>
+    <loc>https://thefinals.s4nt0s.eu/leaderboard</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.9</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/leaderboard?page=2</loc>
+    <loc>https://thefinals.s4nt0s.eu/leaderboard?page=2</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/leaderboard?page=3</loc>
+    <loc>https://thefinals.s4nt0s.eu/leaderboard?page=3</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/leaderboard?page=4</loc>
+    <loc>https://thefinals.s4nt0s.eu/leaderboard?page=4</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/leaderboard?page=5</loc>
+    <loc>https://thefinals.s4nt0s.eu/leaderboard?page=5</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/clubs</loc>
+    <loc>https://thefinals.s4nt0s.eu/clubs</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>daily</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/93r</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/93r</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/arn-220</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/arn-220</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/h-plus-infuser</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/h-plus-infuser</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/lh1</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/lh1</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/m11</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/m11</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/v9s</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/v9s</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/xp-54</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/xp-54</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/akm</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/akm</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/cb-01-repeater</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/cb-01-repeater</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/chimera-xb</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/chimera-xb</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/famas</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/famas</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/fcar</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/fcar</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/p90</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/p90</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/pike-556</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/pike-556</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/r-357</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/r-357</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/bfr-titan</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/bfr-titan</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/lewis-gun</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/lewis-gun</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/m60</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/m60</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/spray-patterns/shak-50</loc>
+    <loc>https://thefinals.s4nt0s.eu/spray-patterns/shak-50</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.6</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/events</loc>
+    <loc>https://thefinals.s4nt0s.eu/events</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>hourly</changefreq>
     <priority>0.8</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/members</loc>
+    <loc>https://thefinals.s4nt0s.eu/members</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>weekly</changefreq>
     <priority>0.7</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/info</loc>
+    <loc>https://thefinals.s4nt0s.eu/info</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.5</priority>
   </url>
   <url>
-    <loc>https://ogclub.s4nt0s.eu/gdpr-vault</loc>
+    <loc>https://thefinals.s4nt0s.eu/gdpr-vault</loc>
+    <lastmod>2026-12-02</lastmod>
     <changefreq>monthly</changefreq>
     <priority>0.3</priority>
   </url>

@@ -72,7 +72,7 @@ export const MobileTabBar = ({ activeTab, onOpenMembers, onOpenInfo, hasNewEvent
         className="fixed bottom-0 left-0 right-0 z-50 bg-gray-900/95 backdrop-blur border-t border-gray-700 pb-[env(safe-area-inset-bottom)]"
       >
         <div className="flex">
-          <TabSlot to="/hub" icon={House} label="Hub" active={activeTab === 'hub'} onClick={scrollToTop} />
+          <TabSlot to="/" icon={House} label="Hub" active={activeTab === 'hub'} onClick={scrollToTop} />
           <TabSlot to="/leaderboard" icon={Globe} label="Ranks" active={activeTab === 'global'} onClick={scrollToTop} />
           <TabSlot to="/clubs" icon={Trophy} label="Clubs" active={activeTab === 'clubs'} onClick={scrollToTop} />
           <TabSlot

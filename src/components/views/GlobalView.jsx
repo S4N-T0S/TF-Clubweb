@@ -792,6 +792,14 @@ export const GlobalView = ({
 
   return (
     <div ref={viewContainerRef}>
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-2">
+        <h1 className="text-lg font-bold text-white">THE FINALS Leaderboard</h1>
+        <p className="text-sm text-gray-400">
+          {selectedSeason === 'ALL'
+            ? 'Every season combined'
+            : `${SEASONS[selectedSeason]?.label}, ${isCurrentSeason ? 'live ranked top 10,000' : 'final ranked standings'}`}
+        </p>
+      </div>
       <div className="flex flex-col sm:flex-row gap-2 mb-4 items-stretch sm:items-center">
         <div className="flex-1 relative">
           <SearchBar

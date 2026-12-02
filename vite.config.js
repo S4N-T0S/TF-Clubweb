@@ -28,7 +28,7 @@ export default defineConfig({
     },
     react(),
     mapTunerPlugin(),
-    historicalDataPlugin({ skipPreloadOn: ['/gdpr-vault', '/overlay'], preconnect: ['https://api.ogclub.s4nt0s.eu'] }),
+    historicalDataPlugin({ skipPreloadOn: ['/gdpr-vault', '/overlay'], preconnect: ['https://thefinals-api.s4nt0s.eu'] }),
     {
       // Preloads the vault chunks from the HTML on /gdpr-vault, instead of waiting for the app entry to run.
       name: 'vault-modulepreload',

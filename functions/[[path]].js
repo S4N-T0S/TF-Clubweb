@@ -8,9 +8,78 @@
 // urlHandler.js
 const URL_HASH_REPLACEMENT = '+';
 const COMPARE_SEPARATOR = '&';
-const BASE_URL = 'https://ogclub.s4nt0s.eu';
+const BASE_URL = 'https://thefinals.s4nt0s.eu';
+const SITE_NAME = 'THE FINALS Tracker';
+
+// Temporary: hand-off from the old address. Remove with its uses in onRequest.
+const OLD_HOST = 'ogclub.s4nt0s.eu';
+const NEW_HOST = new URL(BASE_URL).hostname;
+const HANDOFF_CAP = 60000;
+const HANDOFF_KEYS = JSON.stringify(['playerFavourites', 'theme', 'dashboard_tab', 'recentPlayerSearches', 'aimSettings',
+  'spraySettings', 'graphModalSettings', 'eventsModalSettings', 'searchModalSettings', 'globalViewSettings', 'eventsLastSeenTs']);
+
+// Old address, in the browser: forward with the saved settings in the URL fragment.
+const HANDOFF_SEND = `(function () {
+  var KEYS = ${HANDOFF_KEYS}, data = '', i, value;
+  for (i = 0; i < KEYS.length; i++) {
+    try {
+      value = localStorage.getItem(KEYS[i]);
+      if (value === null) continue;
+      value = '&' + KEYS[i] + '=' + encodeURIComponent(value);
+      if (data.length + value.length <= ${HANDOFF_CAP}) data += value;
+    } catch (e) {}
+  }
+  location.replace('https://${NEW_HOST}' + location.pathname + location.search + (data ? '#handoff' + data : ''));
+})();`;
+
+// New address, in the browser: store them once and drop the fragment. Accepted from the old origin only.
+const HANDOFF_RECEIVE = `(function () {
+  try {
+    if (location.hash.indexOf('#handoff&') !== 0) return;
+    var KEYS = ${HANDOFF_KEYS}, i, key, value, current;
+    var params = new URLSearchParams(location.hash.slice(1));
+    history.replaceState(history.state, '', location.href.split('#')[0]);
+    if (document.referrer.indexOf('https://${OLD_HOST}/') !== 0 || localStorage.getItem('handoffDone')) return;
+    for (i = 0; i < KEYS.length; i++) {
+      key = KEYS[i];
+      value = params.get(key);
+      current = localStorage.getItem(key);
+      if (value === null || value.length > ${HANDOFF_CAP}) continue;
+      if (current === null || current === '[]' || (key === 'theme' && current === 'default')) localStorage.setItem(key, value);
+    }
+    localStorage.setItem('handoffDone', '1');
+  } catch (e) {}
+})();`;
+
+function handoffPage(target) {
+  const href = escapeHTML(target);
+  const html = `<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="robots" content="noindex">
+<title>${SITE_NAME} has moved</title>
+<script>${HANDOFF_SEND}</script>
+<noscript><meta http-equiv="refresh" content="0;url=${href}"></noscript>
+</head>
+<body style="background:#111827;color:#9ca3af;font-family:sans-serif">
+<p>${SITE_NAME} has moved to <a style="color:#93c5fd" href="${href}">${NEW_HOST}</a>.</p>
+</body>
+</html>`;
+  return new Response(html, {
+    headers: {
+      'Content-Type': 'text/html; charset=utf-8',
+      'Cache-Control': 'no-store',
+      'Content-Security-Policy': "default-src 'none'; script-src 'unsafe-inline'; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+      // HANDOFF_RECEIVE checks document.referrer.
+      'Referrer-Policy': 'strict-origin-when-cross-origin',
+      'Strict-Transport-Security': 'max-age=63072000; includeSubDomains; preload',
+      'X-Content-Type-Options': 'nosniff',
+    },
+  });
+}
 // src/components/SEOHead.jsx and the static tags in index.html.
-const OG_IMAGE_BASE = 'https://api.ogclub.s4nt0s.eu';
+const OG_IMAGE_BASE = 'https://thefinals-api.s4nt0s.eu';
 
 // Current/latest season
 const CURRENT_SEASON_NUM = 12;
@@ -35,6 +104,16 @@ const SEARCH_QUERY_PATTERN = /^[\p{L}\p{N} _.#[\]-]{1,50}$/u;
 const CLUB_TAG_SEARCH = /^\[[A-Za-z0-9]{2,5}\]$/;
 
 const BOT_USER_AGENTS = /bot|crawler|spider|crawling|facebookexternalhit|meta-external|chatgpt|perplexity|anthropic|claude-web|cohere|googleother|google-inspectiontool|slurp|qwantify|whatsapp|skype|slack|line|vkshare|telegram/i;
+// Mirrors src/routes.jsx.
+function isKnownRoute(parts) {
+  const base = parts[0];
+  if (!base) return true;
+  if (['leaderboard', 'clubs', 'events', 'members', 'info'].includes(base)) return parts.length === 1;
+  if (base === 'history' || base === 'spray-patterns') return parts.length <= 2;
+  if (base === 'graph') return parts.length === 2 || parts.length === 3;
+  return base === 'gdpr-vault' || base === 'overlay';
+}
+
 const STATIC_ASSET_REGEX = /\.(js|css|png|jpe?g|gif|svg|ico|webp|woff2?|ttf|eot|mp4|webm|json|md|xml|webmanifest|txt|map)$/i;
 
 /**
@@ -136,9 +215,9 @@ function generateMetadata(url) {
   let canonicalSearch = '';
   
   let meta = {
-    title: 'THE FINALS Tracker Dashboard',
-    description: 'The Finals OG Club Dashboard. Track The Finals players in real time. View graphs, clubs, historical seasons, name changes and ban events.',
-    keywords: 'THE FINALS OG CLUB, PLAYER STATS, TOP CLUBS, TOP PLAYERS, LEADERBOARDS, GRAPHS, CHARTS, TRACKING, THE FINALS',
+    title: 'THE FINALS Tracker: Live Leaderboard, Rank History & Clubs',
+    description: 'Live THE FINALS ranked leaderboard for the top 10,000 players, with rank score graphs, player history from every season, club rankings, bans and name changes.',
+    keywords: 'the finals tracker, the finals leaderboard, the finals stats, ranked leaderboard, rank score, rank history, top clubs, name changes, bans',
     url: '', // Computed at the end, omitted entirely when noindex
     noindex: false,
     image: '', // Dynamic per-page card, defaulted at the end
@@ -166,7 +245,7 @@ function generateMetadata(url) {
     if (parsed.compare.length > 0) {
       const names = [parsed.main || 'Player', ...parsed.compare].join(' vs ');
       meta.title = `Comparison: ${names} ${seasonText} | THE FINALS Tracker`.trim();
-      meta.description = `Compare The Finals rank history and stats for ${names} on the OG Club Dashboard.`;
+      meta.description = `Compare The Finals rank history and stats for ${names} on ${SITE_NAME}.`;
       meta.keywords = `${names}, comparison, rank graph, stats, the finals, rank charts`;
     } else {
       const name = parsed.main || 'Player';
@@ -186,9 +265,11 @@ function generateMetadata(url) {
     // Gated on parsed.main because SEOHead only reaches this when the id parses
     // (isGraphOpen), so rewriting an unparseable one would diverge from the client.
     if (parsed.main && seasonId && !canonicalPath.includes(`/${seasonId}/`)) {
-       const urlSafeId = canonicalPath.split('/').pop();
+       const urlSafeId = parts[parts.length - 1];
        canonicalPath = `/graph/${seasonId}/${urlSafeId}`;
     }
+
+    if (!parsed.main) meta.noindex = true;
   } else if (baseRoute === 'history' && parts.length > 1) {
     const name = parseUsername(parts.slice(1).join('/'));
     meta.title = `${name} History | THE FINALS Tracker`;
@@ -199,18 +280,20 @@ function generateMetadata(url) {
     if (name !== 'Player') {
       meta.image = `${OG_IMAGE_BASE}/og/history/${encodeForPath(name)}.png`;
       meta.imageAlt = `${name}'s cross-season rank history in THE FINALS`;
+    } else {
+      meta.noindex = true;
     }
   } else if (baseRoute === 'members') {
     meta.title = 'Club Members | THE FINALS Tracker';
     meta.description = 'View the list of verified OG Club members, their current ranks, and status.';
     meta.keywords = 'OG members, club roster, verified players, the finals clan';
   } else if (baseRoute === 'events') {
-    meta.title = 'Live Events | THE FINALS Tracker';
+    meta.title = 'THE FINALS Live Events: Bans, Name Changes & Club Moves';
     meta.description = 'Track recent bans, name changes, club changes, and significant rank movements in The Finals.';
     meta.keywords = 'ban waves, name changes, the finals bans, live events, rank updates, the finals name change';
   } else if (baseRoute === 'info') {
     meta.title = 'Information | THE FINALS Tracker';
-    meta.description = 'Learn more about the OG Club Dashboard, methodology, and features.';
+    meta.description = `About ${SITE_NAME} and the OG Club: methodology, features and how to join.`;
     meta.keywords = 'about og club, faq, methodology, features, api details';
   } else if (baseRoute === 'clubs') {
     const rawSeason = url.searchParams.get('season');
@@ -225,7 +308,7 @@ function generateMetadata(url) {
       seasonText = ` (Season ${validSeason.substring(1)})`;
     }
 
-    const pageNum = parseInt(rawPage, 10);
+    const pageNum = /^\d{1,5}$/.test(rawPage) ? parseInt(rawPage, 10) : NaN;
     let validPage = null;
     let pageText = '';
     if (!isNaN(pageNum) && pageNum > 1) {
@@ -233,7 +316,7 @@ function generateMetadata(url) {
       pageText = ` - Page ${validPage}`;
     }
 
-    meta.title = `Top Clubs${seasonText}${pageText} | THE FINALS Tracker`;
+    meta.title = `THE FINALS Club Leaderboard: Top Clubs by Rank Score${seasonText}${pageText}`;
     meta.description = `Leaderboard of the top performing clubs in The Finals${seasonText} based on aggregate score${pageText}.`;
     meta.keywords = 'top clubs, clan leaderboard, best clubs, the finals teams';
     if (validSeason) meta.keywords += `, ${validSeason.toLowerCase()} clubs`;
@@ -248,20 +331,20 @@ function generateMetadata(url) {
     // hasOwn, or `constructor`/`__proto__` resolve to inherited members.
     const weaponName = slug && Object.hasOwn(WEAPON_NAMES, slug) ? WEAPON_NAMES[slug] : null;
     if (weaponName) {
-      meta.title = `${weaponName} Spray Pattern & Recoil | THE FINALS Tracker`;
+      meta.title = `THE FINALS ${weaponName} Spray Pattern & Recoil Control Guide`;
       meta.description = `Interactive ${weaponName} spray pattern and recoil control guide for The Finals. See the true-to-scale recoil pattern and practice countering it shot by shot.`;
       meta.keywords = `${weaponName} recoil, ${weaponName} spray pattern, ${weaponName} the finals, recoil control, the finals weapons`;
       meta.jsonLd = {
         '@context': 'https://schema.org',
         '@type': 'BreadcrumbList',
         itemListElement: [
-          { '@type': 'ListItem', position: 1, name: 'OG Club Dashboard', item: `${BASE_URL}/hub` },
+          { '@type': 'ListItem', position: 1, name: SITE_NAME, item: `${BASE_URL}/` },
           { '@type': 'ListItem', position: 2, name: 'Spray Patterns & Recoil Guide', item: `${BASE_URL}/spray-patterns` },
           { '@type': 'ListItem', position: 3, name: `${weaponName} Spray Pattern & Recoil`, item: `${BASE_URL}/spray-patterns/${slug}` },
         ],
       };
     } else {
-      meta.title = 'Spray Patterns & Recoil Guide | THE FINALS Tracker';
+      meta.title = 'THE FINALS Spray Patterns & Recoil Control Guide';
       meta.description = 'Interactive THE FINALS spray patterns and recoil control guides, from pistols and SMGs to rifles and LMGs. Compare true-to-scale recoil and practice shot by shot.';
       meta.keywords = 'the finals spray patterns, the finals recoil, recoil control, spray pattern, weapon guide, the finals weapons';
       // Mirror the client redirect: unknown weapon slugs canonicalise to the base page.
@@ -308,7 +391,7 @@ function generateMetadata(url) {
       }
     }
 
-    const pageNum = parseInt(rawPage, 10);
+    const pageNum = /^\d{1,5}$/.test(rawPage) ? parseInt(rawPage, 10) : NaN;
     let validPage = null;
     let pageText = '';
 
@@ -337,7 +420,13 @@ function generateMetadata(url) {
       }
     }
 
-    meta.title = `${searchTitlePrefix}Ranked Leaderboard${seasonText}${pageText} | THE FINALS Tracker`;
+    const seasonTitle = validSeason === 'ALL' ? 'All Seasons'
+      : validSeason === 'OB' ? 'Open Beta Final Standings'
+      : validSeason ? `Season ${validSeason.substring(1)} Final Standings`
+      : `Season ${CURRENT_SEASON_NUM} Ranked Top 10,000`;
+    meta.title = validSearch
+      ? `${searchTitlePrefix}THE FINALS Leaderboard${seasonText}${pageText}`
+      : `THE FINALS Leaderboard: ${seasonTitle}${pageText}`;
     
     let descBase = isHistorical ? `historical leaderboard for The Finals${seasonText}` : 'live leaderboard for The Finals';
     
@@ -377,9 +466,17 @@ function generateMetadata(url) {
     canonicalPath = '/gdpr-vault';
     meta.image = `${OG_IMAGE_BASE}/og/vault.png`;
     meta.imageAlt = 'Your Data Vault — turn your THE FINALS GDPR export into a private, offline dashboard';
-  } else {
-    // Resolves root to /hub mirroring SEOHead.jsx
-    if (canonicalPath === '/') canonicalPath = '/hub';
+  } else if (path === '/') {
+    meta.jsonLd = {
+      '@context': 'https://schema.org',
+      '@type': 'WebSite',
+      name: SITE_NAME,
+      alternateName: ['OG Club Dashboard', 'OG Club'],
+      url: `${BASE_URL}/`,
+      description: meta.description,
+    };
+  } else if (baseRoute === 'history') {
+    canonicalPath = '/';
   }
 
   // Construct final canonical URL matching SEOHead.jsx
@@ -464,23 +561,74 @@ export async function onRequest({ request, next }) {
   }
 
   const isBot = BOT_USER_AGENTS.test(userAgent);
-  
+
+  // Old address: forwarding page for browser navigations, 301 for everything else.
+  if (url.hostname === OLD_HOST) {
+    const target = `${BASE_URL}${url.pathname}${url.search}`;
+    const isNavigation = request.headers.get('Sec-Fetch-Mode') === 'navigate';
+    return isNavigation && !isBot ? handoffPage(target) : Response.redirect(target, 301);
+  }
+
+  const parts = url.pathname.split('/').filter(Boolean);
+
+  // The hub lives at `/`.
+  if (parts[0] === 'hub') {
+    return Response.redirect(`${url.origin}/${url.search}`, 301);
+  }
+
+  const fromOldHost = (request.headers.get('Referer') || '').startsWith(`https://${OLD_HOST}/`);
+
+  // A 304 would replay a cached page without HANDOFF_RECEIVE.
+  let assetRequest = request;
+  if (fromOldHost) {
+    const headers = new Headers(request.headers);
+    headers.delete('If-None-Match');
+    headers.delete('If-Modified-Since');
+    assetRequest = new Request(request, { headers });
+  }
+
   // Fetch the static file from Clownflare Pages
-  const response = await next();
+  const response = await next(assetRequest);
 
   const contentType = response.headers.get('Content-Type') || '';
-  
-  // If it's a standard user or not an HTML response, return the original payload unchanged
-  if (!isBot || !contentType.includes('text/html')) {
+
+  if (response.status !== 200 || !contentType.includes('text/html')) {
     return response;
   }
 
-  const meta = generateMetadata(url);
+  // Pages answers every unmatched path with the app shell and a 200.
+  const status = isKnownRoute(parts) ? 200 : 404;
+  const rewriteMeta = isBot && status === 200;
+
+  if (!rewriteMeta && !fromOldHost) {
+    return status === 200 ? response : new Response(response.body, { status, headers: response.headers });
+  }
+
+  let rewriter = new HTMLRewriter();
+
+  // Prepended so it runs before the theme script.
+  if (fromOldHost) {
+    rewriter = rewriter.on('head', {
+      element: (head) => head.prepend(`<script>${HANDOFF_RECEIVE}</script>\n`, { html: true }),
+    });
+  }
 
   // Stream the HTML through our rewriter to swap the tags for crawlers
-  return new HTMLRewriter()
-    .on('head', new HeadHandler(meta))
-    .on('title', new TitleHandler(meta))
-    .on('meta', new MetaHandler(meta))
-    .transform(response);
+  if (rewriteMeta) {
+    const meta = generateMetadata(url);
+    rewriter = rewriter
+      .on('head', new HeadHandler(meta))
+      .on('title', new TitleHandler(meta))
+      .on('meta', new MetaHandler(meta));
+  }
+
+  const rewritten = rewriter.transform(response);
+  const headers = new Headers(rewritten.headers);
+  if (fromOldHost) {
+    headers.delete('ETag');
+    headers.delete('Last-Modified');
+    headers.set('Cache-Control', 'no-store');
+  }
+
+  return new Response(rewritten.body, { status, headers });
 }

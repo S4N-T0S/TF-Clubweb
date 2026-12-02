@@ -33,6 +33,8 @@ const MODAL_FALLBACK = (
   </div>
 );
 
+const VIEW_ROUTES = { hub: '/', global: '/leaderboard', clubs: '/clubs', events: '/events', spray: '/spray-patterns' };
+
 const ModalPortal = ({ children }) => {
   return createPortal(children, document.body);
 };
@@ -155,19 +157,22 @@ const App = () => {
     cleanupExpiredCacheItems();
   }, []);
 
-  // Handle Root Path Redirect & View Switching
+  // Root is the hub; a first landing there goes to the last-used tab.
+  const landingRedirectRef = useRef(undefined);
   useEffect(() => {
     const path = location.pathname;
-    // If at root '/', instantly redirect to the stored preference URL
+    if (landingRedirectRef.current === undefined) {
+      landingRedirectRef.current = path === '/' ? VIEW_ROUTES[getStoredTab()] : null;
+    }
     if (path === '/') {
-      const stored = getStoredTab();
-      const routeMap = { 'hub': '/hub', 'global': '/leaderboard', 'clubs': '/clubs', 'events': '/events' };
-      // Default to /hub if something goes wrong
-      navigate(routeMap[stored] || '/hub', { replace: true });
+      const target = landingRedirectRef.current;
+      if (target && target !== '/') navigate(target, { replace: true });
+      else setView('hub');
       return;
     }
+    landingRedirectRef.current = null;
     // Sync 'view' state with current URL
-    if (path.startsWith('/hub')) setView('hub');
+    if (path.startsWith('/hub')) navigate('/', { replace: true });
     else if (path.startsWith('/leaderboard')) setView('global');
     else if (path.startsWith('/clubs')) setView('clubs');
     else if (path.startsWith('/spray-patterns')) setView('spray');
@@ -237,12 +242,12 @@ const App = () => {
     // link, or a manual URL edit that reloaded the page) there may be unrelated/stale
     // entries behind us, so jump straight home instead of walking back through them.
     if (location.state?.background) navigate(-1);
-    else navigate('/', { replace: true });
-  }, [navigate, location.state]);
+    else navigate(VIEW_ROUTES[view] || '/', { replace: true });
+  }, [navigate, location.state, view]);
 
   const closeAllModals = useCallback(() => {
-    navigate('/', { replace: true });
-  }, [navigate]);
+    navigate(VIEW_ROUTES[view] || '/', { replace: true });
+  }, [navigate, view]);
 
   const handleClubClick = useCallback((clubTag, seasonKey = null) => {
     seasonKey = seasonKey || currentSeason;

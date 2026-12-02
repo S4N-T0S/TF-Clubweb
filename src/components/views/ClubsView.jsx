@@ -257,6 +257,12 @@ export const ClubsView = ({ topClubs, onClubClick, isMobile }) => {
 
   return (
     <div ref={viewContainerRef}>
+      <div className="mb-3 flex flex-wrap items-baseline gap-x-2">
+        <h1 className="text-lg font-bold text-white">THE FINALS Club Leaderboard</h1>
+        <p className="text-sm text-gray-400">
+          {SEASONS[selectedSeason]?.label}, ranked by combined rank score
+        </p>
+      </div>
       <div className="flex flex-col sm:flex-row gap-2 mb-4 items-stretch sm:items-center">
         <div className="flex-1">
           <SearchBar

@@ -2,13 +2,13 @@ import { Helmet } from 'react-helmet-async';
 import { useLocation, useSearchParams } from 'react-router-dom';
 import { SEASONS, currentSeasonKey } from '../services/historicalDataService';
 import { isValidEmbarkId } from '../utils/urlHandler';
-import { SITE_URL } from '../constants';
+import { SITE_URL, SITE_NAME } from '../constants';
 
 // Encode an Embark ID for an /og/ image path (mirrors id-api.js encodeForPath).
 const encodeForPath = (s) => encodeURIComponent(s).replace(/%23/g, '+');
 
 // functions/[[path]].js and the static tags in index.html.
-const OG_IMAGE_BASE = 'https://api.ogclub.s4nt0s.eu';
+const OG_IMAGE_BASE = 'https://thefinals-api.s4nt0s.eu';
 
 // Slug -> display name for spray-pattern weapon pages. Kept in sync with
 // functions/[[path]].js (edge SEO) and src/data/recoil/weapons.json.
@@ -48,9 +48,9 @@ export const SEOHead = ({
   const [searchParams] = useSearchParams();
 
   // Default / Hub Metadata
-  let title = 'THE FINALS Tracker Dashboard';
-  let description = 'The Finals OG Club Dashboard. Track The Finals players in real time. View graphs, clubs, historical seasons, name changes and ban events.';
-  let keywords = 'THE FINALS OG CLUB, PLAYER STATS, TOP CLUBS, TOP PLAYERS, LEADERBOARDS, GRAPHS, CHARTS, TRACKING, THE FINALS';
+  let title = 'THE FINALS Tracker: Live Leaderboard, Rank History & Clubs';
+  let description = 'Live THE FINALS ranked leaderboard for the top 10,000 players, with rank score graphs, player history from every season, club rankings, bans and name changes.';
+  let keywords = 'the finals tracker, the finals leaderboard, the finals stats, ranked leaderboard, rank score, rank history, top clubs, name changes, bans';
   let canonicalPath = location.pathname;
   let canonicalSearch = '';
   let noindex = false;
@@ -66,7 +66,7 @@ export const SEOHead = ({
     if (graphModalState.compareIds && graphModalState.compareIds.length > 0) {
       const names = [graphModalState.embarkId, ...graphModalState.compareIds].join(' vs ');
       title = `Comparison: ${names} ${seasonText} | THE FINALS Tracker`;
-      description = `Compare The Finals rank history and stats for ${names} on the OG Club Dashboard.`;
+      description = `Compare The Finals rank history and stats for ${names} on ${SITE_NAME}.`;
       keywords = `${names}, comparison, rank graph, stats, the finals, rank charts`;
     } else {
       const name = graphModalState.embarkId || 'Player';
@@ -78,7 +78,7 @@ export const SEOHead = ({
     // SEO Fix: Force the legacy `/graph/:graph` route to point to the new `/graph/:season/:graph` route
     if (seasonId && !canonicalPath.includes(`/${seasonId}/`)) {
        // If URL is /graph/x&a&b, this pops 'x&a&b' and formats it properly as /graph/9/x&a&b
-       const urlSafeId = canonicalPath.split('/').pop();
+       const urlSafeId = canonicalPath.split('/').filter(Boolean).pop();
        canonicalPath = `/graph/${seasonId}/${urlSafeId}`;
     }
 
@@ -109,14 +109,14 @@ export const SEOHead = ({
   // 4. Priority: Info Modal
   else if (infoModalOpen) {
     title = 'Information | THE FINALS Tracker';
-    description = 'Learn more about the OG Club Dashboard, methodology, and features.';
+    description = `About ${SITE_NAME} and the OG Club: methodology, features and how to join.`;
     keywords = 'about og club, faq, methodology, features, api details';
   }
   // 5. Priority: Main Views (Background)
   else {
     switch (view) {
       case 'events': {
-        title = 'Live Events | THE FINALS Tracker';
+        title = 'THE FINALS Live Events: Bans, Name Changes & Club Moves';
         description = 'Track recent bans, name changes, club changes, and significant rank movements in The Finals.';
         keywords = 'ban waves, name changes, the finals bans, live events, rank updates, the finals name change';
         break;
@@ -133,7 +133,7 @@ export const SEOHead = ({
           seasonText = ` (Season ${validSeason.substring(1)})`;
         }
 
-        const pageNum = parseInt(rawPage, 10);
+        const pageNum = /^\d{1,5}$/.test(rawPage) ? parseInt(rawPage, 10) : NaN;
         let validPage = null;
         let pageText = '';
         if (!isNaN(pageNum) && pageNum > 1) {
@@ -141,7 +141,7 @@ export const SEOHead = ({
           pageText = ` - Page ${validPage}`;
         }
 
-        title = `Top Clubs${seasonText}${pageText} | THE FINALS Tracker`;
+        title = `THE FINALS Club Leaderboard: Top Clubs by Rank Score${seasonText}${pageText}`;
         description = `Leaderboard of the top performing clubs in The Finals${seasonText} based on aggregate score${pageText}.`;
         keywords = 'top clubs, clan leaderboard, best clubs, the finals teams';
         if (validSeason) keywords += `, ${validSeason.toLowerCase()} clubs`;
@@ -158,11 +158,11 @@ export const SEOHead = ({
         const slug = weaponSlug ? weaponSlug.toLowerCase() : null;
         const weaponName = slug && Object.hasOwn(WEAPON_NAMES, slug) ? WEAPON_NAMES[slug] : null;
         if (weaponName) {
-          title = `${weaponName} Spray Pattern & Recoil | THE FINALS Tracker`;
+          title = `THE FINALS ${weaponName} Spray Pattern & Recoil Control Guide`;
           description = `Interactive ${weaponName} spray pattern and recoil control guide for The Finals. See the true-to-scale recoil pattern and practice countering it shot by shot.`;
           keywords = `${weaponName} recoil, ${weaponName} spray pattern, ${weaponName} the finals, recoil control, the finals weapons`;
         } else {
-          title = 'Spray Patterns & Recoil Guide | THE FINALS Tracker';
+          title = 'THE FINALS Spray Patterns & Recoil Control Guide';
           description = 'Interactive THE FINALS spray patterns and recoil control guides, from pistols and SMGs to rifles and LMGs. Compare true-to-scale recoil and practice shot by shot.';
           keywords = 'the finals spray patterns, the finals recoil, recoil control, spray pattern, weapon guide, the finals weapons';
           // SprayPatternsView drops an unknown slug from the URL on mount, so point
@@ -197,7 +197,7 @@ export const SEOHead = ({
             }
           }
 
-          const pageNum = parseInt(rawPage, 10);
+          const pageNum = /^\d{1,5}$/.test(rawPage) ? parseInt(rawPage, 10) : NaN;
           let validPage = null;
           let pageText = '';
 
@@ -226,7 +226,13 @@ export const SEOHead = ({
             }
           }
 
-          title = `${searchTitlePrefix}Ranked Leaderboard${seasonText}${pageText} | THE FINALS Tracker`;
+          const seasonTitle = validSeason === 'ALL' ? 'All Seasons'
+            : validSeason === 'OB' ? 'Open Beta Final Standings'
+            : validSeason ? `Season ${validSeason.substring(1)} Final Standings`
+            : `Season ${SEASONS[currentSeasonKey]?.id} Ranked Top 10,000`;
+          title = validSearch
+            ? `${searchTitlePrefix}THE FINALS Leaderboard${seasonText}${pageText}`
+            : `THE FINALS Leaderboard: ${seasonTitle}${pageText}`;
           
           let descBase = isHistorical ? `historical leaderboard for The Finals${seasonText}` : 'live leaderboard for The Finals';
           
@@ -264,8 +270,7 @@ export const SEOHead = ({
         }
       case 'hub':
       default:
-        // Resolves the root `/` to point to `/hub`
-        if (canonicalPath === '/') canonicalPath = '/hub'; 
+        canonicalPath = '/';
         break;
     }
   }

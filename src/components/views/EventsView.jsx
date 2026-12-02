@@ -545,14 +545,11 @@ export const EventsView = ({ isMobile, onPlayerSearch, onClubClick, onGraphOpen,
             </div>
 
             {/* Title block: Switches between in-flow for mobile and absolute for desktop */}
-            <div className="sm:hidden">
-                <span className="text-lg font-bold text-white">Events Feed</span>
-            </div>
-            <div className="hidden sm:block absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2">
-                <span className="text-xl font-bold text-white">
-                    {canAutoRefresh && autoRefresh ? 'Live ' : ''}Events Feed
-                </span>
-            </div>
+            <h1 className="text-lg sm:text-xl font-bold text-white whitespace-nowrap sm:absolute sm:top-1/2 sm:left-1/2 sm:-translate-x-1/2 sm:-translate-y-1/2">
+                <span className="hidden lg:inline">THE FINALS </span>
+                {canAutoRefresh && autoRefresh && <span className="hidden sm:inline">Live </span>}
+                Events Feed
+            </h1>
 
             {/* Right side controls */}
             <div className="flex items-center gap-2 sm:gap-4">
