@@ -10,6 +10,7 @@ import {
   WEAPON_CLASSES, CLASS_ACCENT, FIRE_MODE_META, MIN_RECOIL_UNITS, shotColor, hasRecoil, getGlobalBounds,
   weaponIconSrc, weaponVideoSrc,
 } from '../src/data/recoil/index.js';
+import WEAPON_NAMES from '../src/data/recoil/weaponNames.js';
 import { SITE_URL, SITE_NAME, GITHUB_URL, AUTHOR_NAME } from '../src/constants.js';
 import { generateMetadata, headTags, escapeHTML, META_FIELDS } from '../functions/[[path]].js';
 
@@ -211,9 +212,8 @@ export function sprayPrerenderPlugin() {
       order: 'post',
       handler(_options, bundle) {
         const weapons = JSON.parse(fs.readFileSync(file('../src/data/recoil/weapons.json'), 'utf8'));
-        const names = fs.readFileSync(file('../src/data/recoil/weaponNames.json'), 'utf8');
-        if (JSON.stringify(JSON.parse(names)) !== JSON.stringify(Object.fromEntries(weapons.map((w) => [w.key, w.name])))) {
-          throw new Error('spray-prerender: weaponNames.json does not match weapons.json (node src/data/recoil/generate.mjs writes both)');
+        if (JSON.stringify(WEAPON_NAMES) !== JSON.stringify(Object.fromEntries(weapons.map((w) => [w.key, w.name])))) {
+          throw new Error('spray-prerender: weaponNames.js does not match weapons.json (node src/data/recoil/generate.mjs writes both)');
         }
         const sitemap = fs.readFileSync(file('../public/sitemap.xml'), 'utf8');
         const shell = bundle['index.html']?.source;

@@ -3,7 +3,7 @@ import { useLocation, useSearchParams } from 'react-router-dom';
 import { SEASONS, currentSeasonKey } from '../services/historicalDataService';
 import { isValidEmbarkId } from '../utils/urlHandler';
 import { SITE_URL, SITE_NAME } from '../constants';
-import WEAPON_NAMES from '../data/recoil/weaponNames.json';
+import WEAPON_NAMES from '../data/recoil/weaponNames';
 
 // Encode an Embark ID for an /og/ image path (mirrors id-api.js encodeForPath).
 const encodeForPath = (s) => encodeURIComponent(s).replace(/%23/g, '+');

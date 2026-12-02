@@ -1,5 +1,5 @@
 /* global HTMLRewriter */
-import WEAPON_NAMES from '../src/data/recoil/weaponNames.json' with { type: 'json' };
+import WEAPON_NAMES from '../src/data/recoil/weaponNames.js';
 
 /**
  * Cloudflare Pages Function for Edge SEO (Dynamic Rendering)

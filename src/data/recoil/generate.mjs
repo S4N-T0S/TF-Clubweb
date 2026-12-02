@@ -110,7 +110,7 @@ writeFileSync(out, JSON.stringify(weapons));
 
 // Slug -> name, for SEOHead.jsx and functions/[[path]].js.
 const names = Object.fromEntries(weapons.map((w) => [w.key, w.name]));
-writeFileSync(join(__dirname, 'weaponNames.json'), `${JSON.stringify(names, null, 2)}\n`);
+writeFileSync(join(__dirname, 'weaponNames.js'), `export default ${JSON.stringify(names, null, 2)};\n`);
 
 const kb = (JSON.stringify(weapons).length / 1024).toFixed(1);
 console.log(`Wrote ${weapons.length} weapons to ${out} (${kb} KB)`);

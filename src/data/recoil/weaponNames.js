@@ -1,4 +1,4 @@
-{
+export default {
   "93r": "93R",
   "arn-220": "ARN-220",
   "h-plus-infuser": "H+ INFUSER",
@@ -18,4 +18,4 @@
   "lewis-gun": "LEWIS GUN",
   "m60": "M60",
   "shak-50": "SHAK-50"
-}
+};
