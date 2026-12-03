@@ -8,7 +8,7 @@ import { Crown, House, Globe, Trophy, Zap, Crosshair, UserSearch, Scaling, Eye, 
 import { SiDiscord, SiGithub } from 'react-icons/si';
 import {
   WEAPON_CLASSES, CLASS_ACCENT, FIRE_MODE_META, MIN_RECOIL_UNITS, shotColor, hasRecoil, getGlobalBounds,
-  weaponIconSrc, weaponVideoSrc,
+  weaponIconSrc, weaponVideoSrc, patternFacts, skylineShape, skylineGroups, PATTERN_NOTE,
 } from '../src/data/recoil/index.js';
 import WEAPON_NAMES from '../src/data/recoil/weaponNames.js';
 import { SITE_URL, SITE_NAME, GITHUB_URL, AUTHOR_NAME } from '../src/constants.js';
@@ -16,7 +16,6 @@ import { generateMetadata, headTags, escapeHTML, META_FIELDS } from '../function
 
 const file = (path) => fileURLToPath(new URL(path, import.meta.url));
 const icon = (Icon, className, props) => renderToStaticMarkup(createElement(Icon, { className, ...props }));
-const DEFAULT_WEAPON = 'akm';
 
 // RecoilViewer.jsx geometry.
 const VBW = 300;
@@ -64,10 +63,11 @@ const stat = (label, value) => `<div class="bg-gray-900/60 rounded-lg px-3 py-2 
 // Disabled until the app takes over.
 const control = (className, content, label) => `<button type="button" disabled${label ? ` aria-label="${label}"` : ''} class="${className}">${content}</button>`;
 
-function body({ weapons, selected, isWeaponPage, images, hasClip }) {
+function weaponMain({ weapons, selected, images, hasClip }) {
   const name = escapeHTML(selected.name);
   const accent = CLASS_ACCENT[selected.class];
   const recoil = hasRecoil(selected);
+  const facts = patternFacts(selected, weapons);
   const shots = selected.pattern.length;
   const ownMaxY = Math.max(...selected.pattern.map((p) => Math.abs(p[1])), 0);
   const timeToEmpty = selected.rpm ? (selected.shots / selected.rpm) * 60 : 0;
@@ -91,7 +91,6 @@ ${weapons.filter((w) => w.class === cls).map((w) => `<a href="/spray-patterns/${
       + `Toggle ${bold('Visual recoil')} to see the small camera kick it does have.`;
 
   const transport = 'px-3 py-2 flex items-center';
-  const ghost = 'flex items-center justify-center rounded-lg p-2 text-gray-400 opacity-50';
   const controls = `<div class="flex flex-wrap items-center justify-center gap-2 mt-3 opacity-50">
 ${recoil ? control(`flex items-center gap-1.5 px-4 py-2 rounded-lg text-sm font-semibold text-white ${accent.btn} transition-colors`, `${icon(Crosshair, 'w-4 h-4')} Practice`) : ''}
 <div class="flex items-stretch rounded-lg border border-gray-600 bg-gray-700 divide-x divide-gray-600 overflow-hidden">
@@ -103,27 +102,8 @@ ${control(`${transport} gap-1.5 text-sm font-medium text-gray-300 max-[1025px]:h
 </div>
 <input type="range" disabled value="1" min="0" max="1" step="0.001" aria-label="Spray progress" class="spray-scrub w-full max-w-155 mt-3 opacity-50" style="--p:100%;--fill:${accent.stroke}">`;
 
-  return `<div id="prerender" data-prerender class="min-h-screen bg-gray-900">
-<header class="sticky top-0 z-40 bg-gray-900/95 backdrop-blur border-b border-gray-700">
-<div class="max-w-7xl mx-auto px-4 flex items-center gap-1 h-12 md:h-14">
-<a href="/" class="mr-2 flex items-center gap-2 whitespace-nowrap font-bold text-white">${icon(Crown, 'w-5 h-5 text-yellow-400')}${SITE_NAME}</a>
-<nav aria-label="Primary" class="flex h-full items-stretch max-[769px]:hidden">
-${tab('/', House, 'Hub')}${tab('/leaderboard', Globe, 'Leaderboard')}${tab('/clubs', Trophy, 'Clubs')}${tab('/events', Zap, 'Events')}${tab('/spray-patterns', Crosshair, 'Sprays', true)}
-</nav>
-<div class="ml-auto flex items-center gap-1 max-[769px]:hidden">
-<a href="/history" class="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-gray-400 transition-colors hover:bg-gray-800 hover:text-white">${icon(UserSearch, 'w-4 h-4')}Search players</a>
-${control(ghost, icon(Ellipsis, 'w-4 h-4'), 'More options')}<span aria-hidden="true" class="mx-1 h-6 w-px bg-gray-700"></span>${control(ghost, icon(Palette, 'w-4 h-4'), 'Change theme')}
-</div>
-<a href="/history" aria-label="Search players" class="ml-auto flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-800 hover:text-white min-[769px]:hidden">${icon(UserSearch, 'w-5 h-5')}</a>
-</div>
-</header>
-<nav aria-label="Primary" class="fixed bottom-0 left-0 right-0 z-50 bg-gray-900/95 backdrop-blur border-t border-gray-700 pb-[env(safe-area-inset-bottom)] min-[769px]:hidden">
-<div class="flex">${slot('a href="/"', House, 'Hub')}${slot('a href="/leaderboard"', Globe, 'Ranks')}${slot('a href="/clubs"', Trophy, 'Clubs')}${slot('a href="/events"', Zap, 'Events')}${slot('button type="button" disabled', Menu, 'More')}</div>
-</nav>
-<div class="max-w-7xl mx-auto p-4">
-<main class="bg-gray-800 rounded-lg shadow-xl p-6 mb-6">
-<div class="mb-5">
-<h1 class="text-2xl font-bold text-white flex items-center gap-2">${icon(Crosshair, 'w-6 h-6 text-blue-400 shrink-0')}${isWeaponPage ? `${name} Spray Pattern &amp; Recoil` : 'THE FINALS Spray Patterns &amp; Recoil Guide'}</h1>
+  return `<div class="mb-5">
+<h1 class="text-2xl font-bold text-white flex items-center gap-2">${icon(Crosshair, 'w-6 h-6 text-blue-400 shrink-0')}${name} Spray Pattern &amp; Recoil</h1>
 <p class="text-sm text-gray-400 mt-1 max-w-3xl text-pretty">Real spray patterns captured from in-game footage for ${weapons.length} of THE FINALS&#39; guns, from pistols and SMGs to rifles and LMGs. See where each bullet lands, then follow the control guide to learn the exact counter-pull. Hit ${bold('Practice')} to trace the pattern in real time and score yourself.</p>
 </div>
 <div class="space-y-3 mb-6">
@@ -136,9 +116,10 @@ ${picker}
 })();</script>
 <div class="grid grid-cols-1 lg:grid-cols-[auto_1fr] gap-6 lg:items-start">
 <div class="bg-gray-800/60 rounded-2xl border border-gray-700 p-4 flex flex-col items-center">
-<div class="w-full flex items-center justify-between mb-3">
-<h2 class="text-xl font-bold ${accent.text} flex items-center gap-2"><span class="w-10 h-10 rounded-lg overflow-hidden bg-linear-to-b from-gray-300 to-gray-400 ring-1 ring-black/25 shrink-0"><img src="${weaponIconSrc(selected)}" alt="${name} weapon render" class="w-full h-full object-cover"></span>${name}${badge(selected.fireMode)}</h2>
-${control('flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-blue-600/20 text-blue-300 border-blue-500/40 opacity-50', `${icon(Scaling, 'w-3.5 h-3.5')}Proportional`)}
+<div class="w-full flex items-center gap-2 mb-3 max-sm:flex-wrap">
+<h2 class="text-xl font-bold ${accent.text} flex items-center gap-2 min-w-0 max-sm:w-full"><span class="w-10 h-10 rounded-lg overflow-hidden bg-linear-to-b from-gray-300 to-gray-400 ring-1 ring-black/25 shrink-0"><img src="${weaponIconSrc(selected)}" alt="${name} weapon render" class="w-full h-full object-cover"></span>${name}</h2>
+${badge(selected.fireMode)}
+${control('ml-auto shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border bg-blue-600/20 text-blue-300 border-blue-500/40 opacity-50', `${icon(Scaling, 'w-3.5 h-3.5')}Proportional`)}
 </div>
 <div class="flex flex-col items-center w-full">
 <div class="grid grid-cols-1 ${recoil ? 'sm:grid-cols-2' : ''} gap-3 w-full">
@@ -164,6 +145,8 @@ ${stat('Fire mode', FIRE_MODE_META[selected.fireMode]?.label || 'Auto')}${stat('
 <div class="bg-gray-800/60 rounded-2xl border border-gray-700 p-5 text-sm text-gray-300 leading-relaxed">
 <h3 class="text-white font-semibold mb-2">Reading the ${name}</h3>
 <p>${reading}</p>
+${facts.length ? `<p class="mt-2">${escapeHTML(facts.join(' '))}</p>
+<p class="mt-1 text-xs text-gray-500">${PATTERN_NOTE}</p>` : ''}
 <p class="mt-2 text-gray-400">${bold('Visual recoil')} overlays the raw camera kick.${bold(' Fit')} zooms this weapon to fill the view, while${bold(' Proportional')} puts every weapon on one shared scale so you can compare true recoil size.</p>
 </div>
 <div class="bg-gray-800/60 rounded-2xl border border-gray-700 p-3">
@@ -173,7 +156,63 @@ ${hasClip
     : `<div class="w-full aspect-video rounded-xl bg-gray-900 border border-gray-700 flex items-center justify-center text-gray-500 text-xs text-center px-4">No gameplay clip available yet for ${name}.</div>`}
 </div>
 </div>
+</div>`;
+}
+
+// Index: every pattern on one scale.
+function indexMain(weapons) {
+  const column = (w) => {
+    const shape = skylineShape(w);
+    return `<li class="flex w-1/4 sm:w-[12.5%] xl:w-min xl:min-w-12"><a href="/spray-patterns/${w.key}" class="group flex w-full flex-col justify-end rounded-lg px-1 pt-2 pb-1 hover:bg-gray-700/40 focus-visible:outline-2 focus-visible:outline-blue-400">`
+      + `<span class="flex items-end justify-center border-b border-gray-600 xl:h-[calc(var(--s)*530px)]"><svg viewBox="${shape.viewBox}" style="--w:${shape.width};--h:${shape.height}" aria-hidden="true" class="h-[calc(var(--s)*var(--h)*1px)] w-[calc(var(--s)*var(--w)*1px)] overflow-visible text-gray-400 [&>circle]:[r:calc(var(--r)*1px)]">`
+      + `<polyline points="${shape.line}" fill="none" stroke="currentColor" stroke-opacity="0.35" vector-effect="non-scaling-stroke"></polyline>`
+      + `${shape.dots.map(([cx, cy, fill]) => `<circle cx="${cx}" cy="${cy}" r="4" fill="${fill}"></circle>`).join('')}</svg></span>`
+      + `<span class="flex h-19 flex-col items-center pt-1.5"><img src="${weaponIconSrc(w)}" alt="" width="36" height="36" class="h-9 w-9 rounded-md bg-linear-to-b from-gray-300 to-gray-400">`
+      + `<span class="mt-1 text-center text-[11px] font-semibold leading-tight text-gray-200 group-hover:text-white">${w.name.split(' ').map((word) => `<span class="whitespace-nowrap">${escapeHTML(word)}</span>`).join(' ')}</span></span></a></li>`;
+  };
+  return `<div class="mb-5">
+<h1 class="text-2xl font-bold text-white flex items-center gap-2">${icon(Crosshair, 'w-6 h-6 text-blue-400 shrink-0')}THE FINALS Spray Patterns &amp; Recoil Guide</h1>
+<p class="text-sm text-gray-400 mt-1 max-w-3xl text-pretty">Real spray patterns captured from in-game footage for ${weapons.length} of THE FINALS&#39; guns, drawn on one scale from the first shot up. Open a weapon to replay its spray, or trace it in ${bold('Practice')} where there is a pattern to control.</p>
 </div>
+<div class="[--s:0.3] [--r:6] sm:[--s:0.4] sm:[--r:5] xl:[--s:0.58] xl:[--r:4]">
+<div class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-400">
+<span class="inline-flex items-center gap-2"><span class="inline-block h-[calc(var(--s)*100px)] border-l-2 border-gray-300"></span>100 px</span>
+<span class="inline-flex items-center gap-1.5"><span class="h-2 w-2 rounded-full" style="background:${shotColor(0)}"></span>first shot<span class="h-px w-6" style="background:linear-gradient(90deg, ${shotColor(0)}, ${shotColor(0.5)}, ${shotColor(1)})"></span><span class="h-2 w-2 rounded-full" style="background:${shotColor(1)}"></span>last</span>
+<span class="text-gray-500">${PATTERN_NOTE}</span>
+</div>
+<div class="relative mt-5 flex flex-wrap xl:flex-nowrap xl:items-end xl:justify-between">
+<div aria-hidden="true" class="absolute inset-x-0 bottom-27.5 max-xl:hidden">${[1, 2, 3, 4, 5].map((n) => `<span class="absolute inset-x-0 border-t border-gray-700" style="bottom:calc(var(--s) * ${n * 100}px)"></span>`).join('')}</div>
+${skylineGroups(weapons).map(({ cls, list }) => `<section class="relative flex w-full flex-col max-xl:mb-4 xl:w-auto">
+<h2 class="mb-2 border-b-2 pb-1 text-xs font-bold uppercase tracking-wider xl:order-2 xl:mb-0 xl:mt-2 xl:h-5.5 xl:border-b-0 xl:border-t-2 xl:pb-0 xl:pt-1 ${CLASS_ACCENT[cls].text} ${CLASS_ACCENT[cls].rule}">${cls}</h2>
+<ul class="flex flex-wrap xl:flex-nowrap">
+${list.map(column).join('\n')}
+</ul>
+</section>`).join('\n')}
+</div>
+</div>`;
+}
+
+const ghost = 'flex items-center justify-center rounded-lg p-2 text-gray-400 opacity-50';
+const body = (main) => `<div id="prerender" data-prerender class="min-h-screen bg-gray-900">
+<header class="sticky top-0 z-40 bg-gray-900/95 backdrop-blur border-b border-gray-700">
+<div class="max-w-7xl mx-auto px-4 flex items-center gap-1 h-12 md:h-14">
+<a href="/" class="mr-2 flex items-center gap-2 whitespace-nowrap font-bold text-white">${icon(Crown, 'w-5 h-5 text-yellow-400')}${SITE_NAME}</a>
+<nav aria-label="Primary" class="flex h-full items-stretch max-[769px]:hidden">
+${tab('/', House, 'Hub')}${tab('/leaderboard', Globe, 'Leaderboard')}${tab('/clubs', Trophy, 'Clubs')}${tab('/events', Zap, 'Events')}${tab('/spray-patterns', Crosshair, 'Sprays', true)}
+</nav>
+<div class="ml-auto flex items-center gap-1 max-[769px]:hidden">
+<a href="/history" class="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm text-gray-400 transition-colors hover:bg-gray-800 hover:text-white">${icon(UserSearch, 'w-4 h-4')}Search players</a>
+${control(ghost, icon(Ellipsis, 'w-4 h-4'), 'More options')}<span aria-hidden="true" class="mx-1 h-6 w-px bg-gray-700"></span>${control(ghost, icon(Palette, 'w-4 h-4'), 'Change theme')}
+</div>
+<a href="/history" aria-label="Search players" class="ml-auto flex h-10 w-10 items-center justify-center rounded-lg text-gray-400 transition-colors hover:bg-gray-800 hover:text-white min-[769px]:hidden">${icon(UserSearch, 'w-5 h-5')}</a>
+</div>
+</header>
+<nav aria-label="Primary" class="fixed bottom-0 left-0 right-0 z-50 bg-gray-900/95 backdrop-blur border-t border-gray-700 pb-[env(safe-area-inset-bottom)] min-[769px]:hidden">
+<div class="flex">${slot('a href="/"', House, 'Hub')}${slot('a href="/leaderboard"', Globe, 'Ranks')}${slot('a href="/clubs"', Trophy, 'Clubs')}${slot('a href="/events"', Zap, 'Events')}${slot('button type="button" disabled', Menu, 'More')}</div>
+</nav>
+<div class="max-w-7xl mx-auto p-4">
+<main class="bg-gray-800 rounded-lg shadow-xl p-6 mb-6">
+${main}
 </main>
 <footer class="border-t border-gray-700/50 pt-5 text-sm text-gray-500 pb-2 max-[769px]:pb-[calc(4.5rem+env(safe-area-inset-bottom))]">
 <div class="flex flex-col-reverse sm:flex-row items-center justify-between gap-3">
@@ -183,7 +222,6 @@ ${hasClip
 </footer>
 </div>
 </div>`;
-}
 
 // Same head the Pages Function gives crawlers.
 function page(shell, path, content) {
@@ -233,14 +271,15 @@ export function sprayPrerenderPlugin() {
           };
         }
 
-        const write = (path, selected, isWeaponPage) => {
+        const write = (path, main) => {
           if (!sitemap.includes(`<loc>${SITE_URL}${path}</loc>`)) throw new Error(`spray-prerender: public/sitemap.xml has no entry for ${path}`);
-          const hasClip = fs.existsSync(file(`../public${weaponVideoSrc(selected)}`));
-          const source = page(shell, path, body({ weapons, selected, isWeaponPage, images: images[selected.key], hasClip }));
-          this.emitFile({ type: 'asset', fileName: `${path.slice(1)}.html`, source });
+          this.emitFile({ type: 'asset', fileName: `${path.slice(1)}.html`, source: page(shell, path, body(main)) });
         };
-        write('/spray-patterns', weapons.find((w) => w.key === DEFAULT_WEAPON) || weapons[0], false);
-        for (const weapon of weapons) write(`/spray-patterns/${weapon.key}`, weapon, true);
+        write('/spray-patterns', indexMain(weapons));
+        for (const selected of weapons) {
+          const hasClip = fs.existsSync(file(`../public${weaponVideoSrc(selected)}`));
+          write(`/spray-patterns/${selected.key}`, weaponMain({ weapons, selected, images: images[selected.key], hasClip }));
+        }
       },
     },
   };

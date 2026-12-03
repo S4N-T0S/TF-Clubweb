@@ -577,11 +577,12 @@ export async function onRequest({ request, next }) {
     return Response.redirect(`${url.origin}/${url.search}`, 301);
   }
 
-  // Weapon pages exist in lower case only.
+  // One lower-case page per weapon, any other slug goes to the index.
   if (parts[0] === 'spray-patterns' && parts.length === 2) {
-    const slug = parts[1].toLowerCase();
-    if (slug !== parts[1] && Object.hasOwn(WEAPON_NAMES, slug)) {
-      return Response.redirect(`${url.origin}/spray-patterns/${slug}${url.search}`, 301);
+    const slug = parts[1].toLowerCase().replace(/\.html$/, '');
+    const known = Object.hasOwn(WEAPON_NAMES, slug);
+    if (!known || slug !== parts[1]) {
+      return Response.redirect(`${url.origin}/spray-patterns${known ? `/${slug}` : ''}${url.search}`, 301);
     }
   }
 

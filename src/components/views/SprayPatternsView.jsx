@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useParams, useNavigate, useLocation, Link } from 'react-router-dom';
 import { Crosshair, Scaling, PlayCircle } from 'lucide-react';
-import { getGlobalBounds,getGlobalPatternBounds, WEAPON_CLASSES, CLASS_ACCENT, FIRE_MODE_META, weaponVideoSrc, weaponIconSrc, hasRecoil } from '../../data/recoil';
+import { getGlobalBounds, getGlobalPatternBounds, WEAPON_CLASSES, CLASS_ACCENT, FIRE_MODE_META, weaponVideoSrc, weaponIconSrc, hasRecoil, patternFacts, skylineShape, skylineGroups, shotColor, PATTERN_NOTE } from '../../data/recoil';
 import { LoadingDisplay } from '../LoadingDisplay';
 import { RecoilViewer } from '../recoil/RecoilViewer';
 import { getStoredSpraySettings, setStoredSpraySettings } from '../../services/localStorageManager';
@@ -74,8 +74,6 @@ const FireModeBadge = ({ mode, className = '' }) => {
   );
 };
 
-const DEFAULT_WEAPON = 'akm';
-
 let weaponsCache = null;
 const loadWeapons = async () => {
   if (weaponsCache) return weaponsCache;
@@ -88,6 +86,84 @@ const StatBox = ({ label, value }) => (
   <div className="bg-gray-900/60 rounded-lg px-3 py-2 border border-gray-700">
     <div className="text-xs text-gray-400 uppercase tracking-wide">{label}</div>
     <div className="text-lg font-bold text-white">{value}</div>
+  </div>
+);
+
+// Index: every pattern on one scale.
+const SprayIndex = ({ weapons, className }) => (
+  <div className={className}>
+    <div className="mb-5">
+      <h1 className="text-2xl font-bold text-white flex items-center gap-2">
+        <Crosshair className="w-6 h-6 text-blue-400 shrink-0" />
+        THE FINALS Spray Patterns &amp; Recoil Guide
+      </h1>
+      <p className="text-sm text-gray-400 mt-1 max-w-3xl text-pretty">
+        Real spray patterns captured from in-game footage for {weapons.length} of THE FINALS&apos; guns,
+        drawn on one scale from the first shot up. Open a weapon to replay its spray, or trace it
+        in <span className="text-gray-200 font-medium">Practice</span> where there is a pattern to control.
+      </p>
+    </div>
+
+    <div className="[--s:0.3] [--r:6] sm:[--s:0.4] sm:[--r:5] xl:[--s:0.58] xl:[--r:4]">
+      <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-gray-400">
+        <span className="inline-flex items-center gap-2">
+          <span className="inline-block h-[calc(var(--s)*100px)] border-l-2 border-gray-300" />
+          100 px
+        </span>
+        <span className="inline-flex items-center gap-1.5">
+          <span className="h-2 w-2 rounded-full" style={{ background: shotColor(0) }} />
+          first shot
+          <span className="h-px w-6" style={{ background: `linear-gradient(90deg, ${shotColor(0)}, ${shotColor(0.5)}, ${shotColor(1)})` }} />
+          <span className="h-2 w-2 rounded-full" style={{ background: shotColor(1) }} />
+          last
+        </span>
+        <span className="text-gray-500">{PATTERN_NOTE}</span>
+      </div>
+
+      <div className="relative mt-5 flex flex-wrap xl:flex-nowrap xl:items-end xl:justify-between">
+        {/* Gridlines every 100 px. bottom = label 76 + padding 4 + heading 30. */}
+        <div aria-hidden="true" className="absolute inset-x-0 bottom-27.5 max-xl:hidden">
+          {[1, 2, 3, 4, 5].map((n) => (
+            <span key={n} className="absolute inset-x-0 border-t border-gray-700" style={{ bottom: `calc(var(--s) * ${n * 100}px)` }} />
+          ))}
+        </div>
+        {skylineGroups(weapons).map(({ cls, list }) => (
+          <section key={cls} className="relative flex w-full flex-col max-xl:mb-4 xl:w-auto">
+            <h2 className={`mb-2 border-b-2 pb-1 text-xs font-bold uppercase tracking-wider xl:order-2 xl:mb-0 xl:mt-2 xl:h-5.5 xl:border-b-0 xl:border-t-2 xl:pb-0 xl:pt-1 ${CLASS_ACCENT[cls].text} ${CLASS_ACCENT[cls].rule}`}>
+              {cls}
+            </h2>
+            <ul className="flex flex-wrap xl:flex-nowrap">
+              {list.map((w) => {
+                const shape = skylineShape(w);
+                return (
+                  <li key={w.key} className="flex w-1/4 sm:w-[12.5%] xl:w-min xl:min-w-12">
+                    <Link to={`/spray-patterns/${w.key}`} className="group flex w-full flex-col justify-end rounded-lg px-1 pt-2 pb-1 hover:bg-gray-700/40 focus-visible:outline-2 focus-visible:outline-blue-400">
+                      <span className="flex items-end justify-center border-b border-gray-600 xl:h-[calc(var(--s)*530px)]">
+                        <svg
+                          viewBox={shape.viewBox}
+                          style={{ '--w': shape.width, '--h': shape.height }}
+                          aria-hidden="true"
+                          className="h-[calc(var(--s)*var(--h)*1px)] w-[calc(var(--s)*var(--w)*1px)] overflow-visible text-gray-400 [&>circle]:[r:calc(var(--r)*1px)]"
+                        >
+                          <polyline points={shape.line} fill="none" stroke="currentColor" strokeOpacity="0.35" vectorEffect="non-scaling-stroke" />
+                          {shape.dots.map(([cx, cy, fill], i) => <circle key={i} cx={cx} cy={cy} r="4" fill={fill} />)}
+                        </svg>
+                      </span>
+                      <span className="flex h-19 flex-col items-center pt-1.5">
+                        <img src={weaponIconSrc(w)} alt="" width="36" height="36" className="h-9 w-9 rounded-md bg-linear-to-b from-gray-300 to-gray-400" />
+                        <span className="mt-1 text-center text-[11px] font-semibold leading-tight text-gray-200 group-hover:text-white">
+                          {w.name.split(' ').flatMap((word, i) => [i ? ' ' : '', <span key={i} className="whitespace-nowrap">{word}</span>])}
+                        </span>
+                      </span>
+                    </Link>
+                  </li>
+                );
+              })}
+            </ul>
+          </section>
+        ))}
+      </div>
+    </div>
   </div>
 );
 
@@ -132,20 +208,18 @@ export const SprayPatternsView = () => {
   // Pattern-only global extent, used by the practice trainer for a shared (proportional) scale.
   const patternBounds = useMemo(() => (weapons ? getGlobalPatternBounds(weapons) : null), [weapons]);
 
-  // Remember the last weapon we resolved. Falling back to the remembered key keeps the selection stable.
-  const lastWeaponKeyRef = useRef(weaponSlug || DEFAULT_WEAPON);
+  // Page shown under a modal (no key = index).
+  const shownKeyRef = useRef(weaponSlug);
 
   const selected = useMemo(() => {
     if (!weapons) return null;
-    const key = weaponSlug || lastWeaponKeyRef.current;
-    return weapons.find((w) => w.key === key)
-      || weapons.find((w) => w.key === DEFAULT_WEAPON)
-      || weapons[0];
-  }, [weapons, weaponSlug]);
+    const key = overlayOpen ? shownKeyRef.current : weaponSlug;
+    return weapons.find((w) => w.key === key) || null;
+  }, [weapons, weaponSlug, overlayOpen]);
 
   useEffect(() => {
-    if (selected) lastWeaponKeyRef.current = selected.key;
-  }, [selected]);
+    if (!overlayOpen) shownKeyRef.current = weaponSlug;
+  }, [weaponSlug, overlayOpen]);
 
   // Preload every weapon icon once the list is known
   useEffect(() => {
@@ -181,17 +255,20 @@ export const SprayPatternsView = () => {
   // Replaces the static page. Kept in sync with tools/vite-spray-prerender.js.
   const [prerendered] = useState(() => Boolean(document.getElementById('prerender')));
   useLayoutEffect(() => {
-    if (!selected) return;
+    if (!weapons) return;
     const focused = document.activeElement?.closest('[data-prerender] a')?.getAttribute('href');
     document.querySelectorAll('[data-prerender]').forEach((el) => el.remove());
     if (focused) [...document.querySelectorAll('#root a')].find((a) => a.getAttribute('href') === focused)?.focus({ preventScroll: true });
-  }, [selected]);
+  }, [weapons]);
 
   // Caught by LazyBoundary.
   if (loadError) throw loadError;
 
-  if (!weapons || !selected) {
+  if (!weapons) {
     return <LoadingDisplay variant="component" message="Loading recoil data..." />;
+  }
+  if (!selected) {
+    return <SprayIndex weapons={weapons} className={prerendered ? undefined : 'animate-fade-in-up'} />;
   }
 
   const accent = CLASS_ACCENT[selected.class];
@@ -204,15 +281,14 @@ export const SprayPatternsView = () => {
   const ownMaxY = Math.max(...selected.pattern.map((p) => Math.abs(p[1])), 0);
   const timeToEmpty = selected.rpm ? (selected.shots / selected.rpm) * 60 : 0;
   const recoil = hasRecoil(selected);
+  const facts = patternFacts(selected, weapons);
 
   return (
     <div className={prerendered ? undefined : 'animate-fade-in-up'}>
       <div className="mb-5">
         <h1 className="text-2xl font-bold text-white flex items-center gap-2">
           <Crosshair className="w-6 h-6 text-blue-400 shrink-0" />
-          {weaponSlug === selected.key
-            ? `${selected.name} Spray Pattern & Recoil`
-            : 'THE FINALS Spray Patterns & Recoil Guide'}
+          {selected.name} Spray Pattern &amp; Recoil
         </h1>
         <p className="text-sm text-gray-400 mt-1 max-w-3xl text-pretty">
           Real spray patterns captured from in-game footage for {weapons.length} of THE FINALS&apos; guns,
@@ -255,21 +331,21 @@ export const SprayPatternsView = () => {
       {/* Viewer + stats */}
       <div className="grid grid-cols-1 lg:grid-cols-[auto_1fr] gap-6 lg:items-start">
         <div className="bg-gray-800/60 rounded-2xl border border-gray-700 p-4 flex flex-col items-center">
-          <div className="w-full flex items-center justify-between mb-3">
-            <h2 className={`text-xl font-bold ${accent.text} flex items-center gap-2`}>
+          <div className="w-full flex items-center gap-2 mb-3 max-sm:flex-wrap">
+            <h2 className={`text-xl font-bold ${accent.text} flex items-center gap-2 min-w-0 max-sm:w-full`}>
               <span className="w-10 h-10 rounded-lg overflow-hidden bg-linear-to-b from-gray-300 to-gray-400 ring-1 ring-black/25 shrink-0">
                 <img key={selected.key} src={iconSrc} alt={`${selected.name} weapon render`} className="w-full h-full object-cover" />
               </span>
               {selected.name}
-              <FireModeBadge mode={selected.fireMode} />
             </h2>
+            <FireModeBadge mode={selected.fireMode} />
             <button
               onClick={() => updateSpraySetting({ uniform: !uniform, hasToggledUniform: true })}
               aria-pressed={uniform}
               title={uniform
                 ? 'All weapons share one scale for true size comparison. Click to fit this weapon to the view.'
                 : 'This weapon is zoomed to fill the view. Click to compare all weapons on one shared scale.'}
-              className={`relative flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all duration-300 ${
+              className={`relative ml-auto shrink-0 flex items-center gap-1.5 px-2.5 py-1.5 rounded-lg text-xs font-medium border transition-all duration-300 ${
                 uniform
                   ? 'bg-blue-600/20 text-blue-300 border-blue-500/40'
                   : !hasToggledUniform
@@ -335,6 +411,8 @@ export const SprayPatternsView = () => {
                 kick it does have.
               </p>
             )}
+            {facts.length > 0 && <p className="mt-2">{facts.join(' ')}</p>}
+            {facts.length > 0 && <p className="mt-1 text-xs text-gray-500">{PATTERN_NOTE}</p>}
             <p className="mt-2 text-gray-400">
               <span className="text-gray-200 font-medium">Visual recoil</span> overlays the raw camera kick.
               <span className="text-gray-200 font-medium"> Fit</span> zooms this weapon to fill the view, while
